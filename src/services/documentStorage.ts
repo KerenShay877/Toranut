@@ -15,10 +15,22 @@ function client() {
   return supabase;
 }
 
-/** Keep the object key simple ASCII; the original name is kept in the document. */
+/**
+ * Keep the object key simple ASCII; the original name is kept in the document.
+ * A Hebrew name (e.g. `אישור-רופא.pdf`) keeps its extension and gets `file`
+ * as its base, because storage keys with raw Hebrew are rejected.
+ */
 function safeFileName(name: string): string {
-  const cleaned = name.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
-  return (cleaned || 'file').slice(-60);
+  const dot = name.lastIndexOf('.');
+  const extension =
+    dot > 0 ? name.slice(dot + 1).replace(/[^A-Za-z0-9]/g, '').slice(0, 8) : '';
+  const base = name
+    .slice(0, dot > 0 ? dot : name.length)
+    .replace(/[^A-Za-z0-9_-]+/g, '-')
+    .replace(/^[-_]+|[-_]+$/g, '')
+    .slice(0, 40);
+  const cleaned = base || 'file';
+  return extension ? `${cleaned}.${extension}` : cleaned;
 }
 
 function describeUploadError(error: unknown): string {
