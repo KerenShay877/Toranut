@@ -1,0 +1,213 @@
+-- Toranut — shared server schema for Supabase (PostgreSQL).
+--
+-- Run this once in the Supabase SQL editor (Dashboard -> SQL Editor -> New query).
+-- It creates the tables, the Row Level Security policies and the documents
+-- bucket. Nothing here contains a password: logins are handled by Supabase Auth,
+-- which stores salted hashes and never exposes them to the browser.
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------------------
+-- 1. Profiles: one row per login, linked to auth.users.
+-- ---------------------------------------------------------------------------
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  role text not null default 'soldier' check (role in ('admin', 'soldier')),
+  -- Roster ids look like `soldier_<uuid>`, so text — not the uuid type.
+  soldier_id text,
+  personal_number text,
+  created_at timestamptz not null default now()
+);
+
+-- Older runs created these as uuid; roster ids never were valid uuids.
+alter table public.profiles alter column soldier_id type text using soldier_id::text;
+
+alter table public.profiles enable row level security;
+
+-- SECURITY DEFINER runs as the table owner, so the policy check inside does not
+-- recurse into the profiles policies.
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where user_id = auth.uid()
+      and role = 'admin'
+  );
+$$;
+
+drop policy if exists "profiles read own or admin" on public.profiles;
+create policy "profiles read own or admin" on public.profiles
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- 2. The shared document: roster, duty types, requirements, schedules.
+--    The admin is the only writer. Everyone signed in can read it.
+-- ---------------------------------------------------------------------------
+create table if not exists public.app_state (
+  id text primary key default 'main',
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.app_state enable row level security;
+
+drop policy if exists "state read for signed in" on public.app_state;
+create policy "state read for signed in" on public.app_state
+  for select to authenticated
+  using (true);
+
+drop policy if exists "state insert by admin" on public.app_state;
+create policy "state insert by admin" on public.app_state
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "state update by admin" on public.app_state;
+create policy "state update by admin" on public.app_state
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- 3. Soldier submissions: each soldier writes only his own row.
+--    The admin reads all rows and merges them into the shared document.
+-- ---------------------------------------------------------------------------
+create table if not exists public.soldier_submissions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  soldier_id text not null,
+  constraints jsonb not null default '[]'::jsonb,
+  exemption_request jsonb not null default '{}'::jsonb,
+  service_request jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.soldier_submissions alter column soldier_id type text using soldier_id::text;
+
+alter table public.soldier_submissions enable row level security;
+
+drop policy if exists "submissions read own or admin" on public.soldier_submissions;
+create policy "submissions read own or admin" on public.soldier_submissions
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+drop policy if exists "submissions insert own" on public.soldier_submissions;
+create policy "submissions insert own" on public.soldier_submissions
+  for insert to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "submissions update own" on public.soldier_submissions;
+create policy "submissions update own" on public.soldier_submissions
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- 4. Every new login automatically gets a profile row.
+--    The role defaults to 'soldier'; the admin is promoted once (see the docs).
+-- ---------------------------------------------------------------------------
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (user_id, role, personal_number)
+  values (
+    new.id,
+    'soldier',
+    -- The admin username is `s` + digits; the profile keeps the digits only.
+    nullif(
+      regexp_replace(
+        coalesce(new.raw_user_meta_data ->> 'personal_number', split_part(new.email, '@', 1)),
+        '^s',
+        ''
+      ),
+      ''
+    )
+  )
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ---------------------------------------------------------------------------
+-- 5. Documents bucket (private). Files live under <user_id>/<file>.
+--    A soldier touches only his own folder; the admin reads everything.
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('soldier-documents', 'soldier-documents', false)
+on conflict (id) do nothing;
+
+drop policy if exists "documents read own or admin" on storage.objects;
+create policy "documents read own or admin" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'soldier-documents'
+    and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin())
+  );
+
+drop policy if exists "documents insert own" on storage.objects;
+create policy "documents insert own" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'soldier-documents'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "documents delete own or admin" on storage.objects;
+create policy "documents delete own or admin" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'soldier-documents'
+    and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin())
+  );
+
+-- ---------------------------------------------------------------------------
+-- 6. Grants and the initial (empty) shared document.
+--    Anonymous visitors get nothing: a login is required to read the board.
+-- ---------------------------------------------------------------------------
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.app_state to authenticated;
+grant select, insert, update, delete on public.soldier_submissions to authenticated;
+
+-- The secret key (used only by the Edge Function, never by the browser) is
+-- checked at the table level too: it bypasses RLS but still needs privileges.
+grant all on public.profiles to service_role;
+grant all on public.app_state to service_role;
+grant all on public.soldier_submissions to service_role;
+
+insert into public.app_state (id, data)
+values ('main', '{}'::jsonb)
+on conflict (id) do nothing;
+
+-- Logins that were created before this file ran have no profile row yet.
+-- The trigger only covers new sign-ups, so backfill the existing ones. Roles
+-- are left alone: an existing admin stays an admin.
+insert into public.profiles (user_id, role, personal_number)
+select
+  u.id,
+  'soldier',
+  nullif(regexp_replace(split_part(u.email, '@', 1), '^s', ''), '')
+from auth.users u
+on conflict (user_id) do nothing;
+
+-- Older profiles may still carry the `s` prefix; normalize them once.
+update public.profiles
+set personal_number = regexp_replace(personal_number, '^s', '')
+where personal_number like 's%';
+
+-- After the first admin login exists, promote it once:
+--   update public.profiles set role = 'admin' where personal_number = '<your number>';
+-- The admin username is `s<number>`; the profile stores the digits only.

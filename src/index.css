@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  font-family: 'Segoe UI', 'Arial', 'Noto Sans Hebrew', sans-serif;
+  min-height: 100vh;
+  background-color: #f6f7fb;
+  background-image:
+    radial-gradient(1100px 520px at 100% -8%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(900px 480px at -5% 0%, rgba(217, 70, 239, 0.12), transparent 55%),
+    radial-gradient(900px 600px at 50% 110%, rgba(16, 185, 129, 0.09), transparent 60%);
+  background-attachment: fixed;
+}
+
+html.dark body {
+  background-color: #020617;
+  background-image:
+    radial-gradient(1100px 520px at 100% -8%, rgba(99, 102, 241, 0.24), transparent 60%),
+    radial-gradient(900px 480px at -5% 0%, rgba(217, 70, 239, 0.18), transparent 55%),
+    radial-gradient(900px 600px at 50% 110%, rgba(16, 185, 129, 0.12), transparent 60%);
+}
+
+::selection {
+  background-color: rgba(99, 102, 241, 0.25);
+}
+
+/* Thin, unobtrusive scrollbars for the wide monthly matrix */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.dark * {
+  scrollbar-color: #334155 transparent;
+}

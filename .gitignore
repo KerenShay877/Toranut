@@ -1,0 +1,30 @@
+node_modules
+dist
+dist-ssr
+coverage
+*.local
+
+# Environment files with secrets / keys — never commit them
+.env
+.env.*
+!.env.example
+
+# Editor and OS noise
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build caches
+.vite
+*.tsbuildinfo
+
+# Documentation is kept local, not published with the site
+*.md

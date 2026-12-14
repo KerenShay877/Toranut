@@ -1,0 +1,559 @@
+import type {
+  AppData,
+  Assignment,
+  DutyColor,
+  DutyRequirement,
+  DutyType,
+  MonthSchedule,
+  MonthlyConstraint,
+  PreferenceLevel,
+  RequirementMode,
+  Soldier,
+  SoldierDocument,
+  SoldierRequest,
+  SoldierSubmission,
+} from '../types';
+import {
+  DATA_VERSION,
+  DEFAULT_DUTY_TYPES,
+  DEFAULT_SETTINGS,
+  DUTY_COLOR_IDS,
+  GUARD_DUTY_ID,
+  LEGACY_HOURS,
+  RULE_HOURS,
+  STORAGE_KEY,
+  createDefaultData,
+} from '../constants';
+import { MAX_DOCUMENTS_PER_REQUEST } from '../lib/documents';
+import { isRemoteEnabled } from '../lib/supabase';
+import { newId } from '../lib/utils';
+
+/** Personal numbers for soldiers that predate accounts. */
+const FIRST_GENERATED_PERSONAL_NUMBER = 6000001;
+
+/**
+ * RULES.md fixed the duty hours. On load, the old default hours are replaced by
+ * the rule hours; hours the admin typed himself are left alone.
+ */
+function migrateLegacyHours(data: AppData, version: number): AppData {
+  if (!(version > 0 && version < DATA_VERSION)) return data;
+
+  const matchesLegacy = (dutyTypeId: string, start?: string, end?: string) => {
+    const legacy = LEGACY_HOURS[dutyTypeId];
+    if (!legacy || !RULE_HOURS[dutyTypeId]) return null;
+    if (start !== legacy.start || end !== legacy.end) return null;
+    return RULE_HOURS[dutyTypeId]!;
+  };
+
+  const dutyTypes = data.dutyTypes.map((duty) => {
+    const rules = matchesLegacy(duty.id, duty.defaultStartTime, duty.defaultEndTime);
+    return rules
+      ? { ...duty, defaultStartTime: rules.start, defaultEndTime: rules.end }
+      : duty;
+  });
+
+  const requirements = data.requirements.map((requirement) => {
+    const rules = matchesLegacy(
+      requirement.dutyTypeId,
+      requirement.startTime,
+      requirement.endTime,
+    );
+    return rules ? { ...requirement, startTime: rules.start, endTime: rules.end } : requirement;
+  });
+
+  const schedules = Object.fromEntries(
+    Object.entries(data.schedules).map(([month, schedule]) => [
+      month,
+      {
+        ...schedule,
+        assignments: schedule.assignments.map((assignment) => {
+          const rules = matchesLegacy(
+            assignment.dutyTypeId,
+            assignment.startTime,
+            assignment.endTime,
+          );
+          return rules
+            ? { ...assignment, startTime: rules.start, endTime: rules.end }
+            : assignment;
+        }),
+      },
+    ]),
+  ) as AppData['schedules'];
+
+  return { ...data, dutyTypes, requirements, schedules };
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_RE = /^\d{4}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Version that introduced the monthly requirement model. */
+const REQUIREMENTS_MODEL_VERSION = 3;
+
+const isDate = (value: unknown): value is string =>
+  typeof value === 'string' && DATE_RE.test(value);
+
+const isMonth = (value: unknown): value is string =>
+  typeof value === 'string' && MONTH_RE.test(value);
+
+const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && TIME_RE.test(value);
+
+function normalizeDocument(input: Partial<SoldierDocument>): SoldierDocument | null {
+  if (typeof input.dataUrl !== 'string' || !input.dataUrl.startsWith('data:')) return null;
+  return {
+    id: typeof input.id === 'string' && input.id ? input.id : newId('doc'),
+    name: typeof input.name === 'string' && input.name ? input.name : 'מסמך',
+    mime: typeof input.mime === 'string' ? input.mime : 'application/octet-stream',
+    size:
+      typeof input.size === 'number' && Number.isFinite(input.size)
+        ? input.size
+        : Math.round(input.dataUrl.length * 0.75),
+    uploadedAt:
+      typeof input.uploadedAt === 'string' ? input.uploadedAt : new Date().toISOString(),
+    dataUrl: input.dataUrl,
+  };
+}
+
+function normalizeRequest(input: unknown): SoldierRequest {
+  const raw = input && typeof input === 'object' ? (input as Partial<SoldierRequest>) : {};
+  const documents = Array.isArray(raw.documents)
+    ? raw.documents
+        .map((document) => normalizeDocument(document as Partial<SoldierDocument>))
+        .filter((document): document is SoldierDocument => Boolean(document))
+        .slice(0, MAX_DOCUMENTS_PER_REQUEST)
+    : [];
+  return {
+    text: typeof raw.text === 'string' ? raw.text : '',
+    documents,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+  };
+}
+
+/** Preferences never cover הגנ"ש: it has its own scheduling process. */
+function normalizePreferences(input: unknown): Record<string, PreferenceLevel> {
+  if (!input || typeof input !== 'object') return {};
+  const result: Record<string, PreferenceLevel> = {};
+  for (const [dutyTypeId, value] of Object.entries(input as Record<string, unknown>)) {
+    if (dutyTypeId === GUARD_DUTY_ID) continue;
+    if (value === 'prefer' || value === 'avoid') result[dutyTypeId] = value;
+  }
+  return result;
+}
+
+function normalizeSoldier(input: Partial<Soldier>): Soldier {  return {
+    id: typeof input.id === 'string' && input.id ? input.id : newId('soldier'),
+    fullName: typeof input.fullName === 'string' ? input.fullName : 'חייל ללא שם',
+    isActive: input.isActive !== false,
+    points: typeof input.points === 'number' && Number.isFinite(input.points) ? input.points : 0,
+    personalNumber:
+      typeof input.personalNumber === 'string'
+        ? input.personalNumber.replace(/\D/g, '')
+        : '',
+    // On the shared server Supabase Auth owns the passwords. Keeping a copy in
+    // the shared document would expose it to every signed-in soldier.
+    password: isRemoteEnabled ? '' : typeof input.password === 'string' ? input.password : '',
+    exemptions: Array.isArray(input.exemptions) ? input.exemptions : [],
+    exemptionRequest: normalizeRequest(input.exemptionRequest),
+    serviceRequest: normalizeRequest(input.serviceRequest),
+    serviceConditions:
+      typeof input.serviceConditions === 'string' ? input.serviceConditions : '',
+    preferences: normalizePreferences(input.preferences),
+    createdAt: typeof input.createdAt === 'string' ? input.createdAt : new Date().toISOString(),
+    graceUntil: isDate(input.graceUntil) ? input.graceUntil : null,
+  };
+}
+
+function normalizeDuty(input: Partial<DutyType>, index: number): DutyType {
+  const id = typeof input.id === 'string' && input.id ? input.id : newId('duty');
+  const fallback = DEFAULT_DUTY_TYPES.find((duty) => duty.id === id);
+  const rawColor = input.color as DutyColor | undefined;
+  const color: DutyColor =
+    rawColor && DUTY_COLOR_IDS.includes(rawColor)
+      ? rawColor
+      : (fallback?.color ?? DUTY_COLOR_IDS[index % DUTY_COLOR_IDS.length]!);
+
+  return {
+    id,
+    nameHe:
+      typeof input.nameHe === 'string' && input.nameHe ? input.nameHe : `תורנות ${index + 1}`,
+    pointWeight:
+      typeof input.pointWeight === 'number' && Number.isFinite(input.pointWeight)
+        ? input.pointWeight
+        : (fallback?.pointWeight ?? 1),
+    isNightOrMultiDay: input.isNightOrMultiDay === true,
+    blockedByExemptions: Array.isArray(input.blockedByExemptions)
+      ? input.blockedByExemptions
+      : [],
+    isActive: input.isActive !== false,
+    color,
+    detailsHe:
+      typeof input.detailsHe === 'string' ? input.detailsHe : (fallback?.detailsHe ?? ''),
+    defaultStartTime: isTime(input.defaultStartTime)
+      ? input.defaultStartTime
+      : (fallback?.defaultStartTime ?? '08:00'),
+    defaultEndTime: isTime(input.defaultEndTime)
+      ? input.defaultEndTime
+      : (fallback?.defaultEndTime ?? '17:00'),
+  };
+}
+
+function normalizeConstraint(input: Partial<MonthlyConstraint>): MonthlyConstraint | null {
+  if (!isDate(input.date) || typeof input.soldierId !== 'string') return null;
+  const month = isMonth(input.month) ? input.month : input.date.slice(0, 7);
+  const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0, 200) : '';
+  return {
+    month,
+    soldierId: input.soldierId,
+    date: input.date,
+    ...(reason ? { reason } : {}),
+  };
+}
+
+function normalizeRequirement(
+  input: Partial<DutyRequirement>,
+  defaultMonth: string,
+): DutyRequirement | null {
+  if (!isDate(input.startDate) || typeof input.dutyTypeId !== 'string') return null;
+  const month = isMonth(input.month) ? input.month : (defaultMonth || input.startDate.slice(0, 7));
+  const endDate = isDate(input.endDate) && input.endDate >= input.startDate
+    ? input.endDate
+    : input.startDate;
+  const mode: RequirementMode = input.mode === 'block' ? 'block' : 'daily';
+  const quota = Number(input.quota ?? 1);
+
+  return {
+    id: typeof input.id === 'string' && input.id ? input.id : newId('requirement'),
+    month,
+    dutyTypeId: input.dutyTypeId,
+    mode,
+    startDate: input.startDate,
+    endDate,
+    startTime: isTime(input.startTime) ? input.startTime : '08:00',
+    endTime: isTime(input.endTime) ? input.endTime : '17:00',
+    quota: Number.isFinite(quota) ? Math.max(1, Math.min(20, Math.floor(quota))) : 1,
+    note: typeof input.note === 'string' ? input.note : undefined,
+  };
+}
+
+function normalizeAssignment(input: Partial<Assignment>, month: string): Assignment | null {
+  if (!isDate(input.date) || typeof input.dutyTypeId !== 'string') return null;
+  const endDate =
+    isDate(input.endDate) && input.endDate >= input.date ? input.endDate : undefined;
+  return {
+    id: typeof input.id === 'string' && input.id ? input.id : newId('assignment'),
+    month,
+    requirementId:
+      typeof input.requirementId === 'string' ? input.requirementId : undefined,
+    date: input.date,
+    endDate,
+    startTime: isTime(input.startTime) ? input.startTime : undefined,
+    endTime: isTime(input.endTime) ? input.endTime : undefined,
+    dutyTypeId: input.dutyTypeId,
+    soldierId: typeof input.soldierId === 'string' ? input.soldierId : null,
+    isManualOverride: input.isManualOverride === true,
+    note: typeof input.note === 'string' ? input.note : undefined,
+  };
+}
+
+function normalizeSchedule(input: Partial<MonthSchedule>, month: string): MonthSchedule {
+  const assignments = Array.isArray(input.assignments)
+    ? input.assignments
+        .map((assignment) => normalizeAssignment(assignment, month))
+        .filter((assignment): assignment is Assignment => Boolean(assignment))
+    : [];
+  const committedPoints: Record<string, number> = {};
+  if (input.committedPoints && typeof input.committedPoints === 'object') {
+    for (const [soldierId, points] of Object.entries(input.committedPoints)) {
+      if (typeof points === 'number' && Number.isFinite(points)) {
+        committedPoints[soldierId] = points;
+      }
+    }
+  }
+  return {
+    month,
+    assignments,
+    generatedAt: typeof input.generatedAt === 'string' ? input.generatedAt : null,
+    committed: input.committed === true,
+    committedAt: typeof input.committedAt === 'string' ? input.committedAt : null,
+    committedPoints,
+  };
+}
+
+export function normalizeData(input: unknown): AppData {
+  const fallback = createDefaultData();
+  if (!input || typeof input !== 'object') return fallback;
+
+  const raw = input as Partial<AppData>;
+
+  const soldiers = Array.isArray(raw.soldiers)
+    ? (raw.soldiers as Partial<Soldier>[]).map(normalizeSoldier)
+    : [];
+
+  const dutyTypes: DutyType[] = Array.isArray(raw.dutyTypes)
+    ? (raw.dutyTypes as Partial<DutyType>[]).map(normalizeDuty)
+    : fallback.dutyTypes;
+
+  const seen = new Set<string>();
+  const constraints: MonthlyConstraint[] = [];
+  if (Array.isArray(raw.constraints)) {
+    for (const item of raw.constraints as Partial<MonthlyConstraint>[]) {
+      const constraint = normalizeConstraint(item);
+      if (!constraint) continue;
+      const key = `${constraint.soldierId}|${constraint.date}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      constraints.push(constraint);
+    }
+  }
+
+  const requirements: DutyRequirement[] = [];
+  if (Array.isArray(raw.requirements)) {
+    for (const item of raw.requirements as Partial<DutyRequirement>[]) {
+      const requirement = normalizeRequirement(item, '');
+      if (requirement) requirements.push(requirement);
+    }
+  }
+
+  const schedules: Record<string, MonthSchedule> = {};
+  const sourceVersion = typeof raw.version === 'number' ? raw.version : 0;
+  if (raw.schedules && typeof raw.schedules === 'object') {
+    for (const [key, value] of Object.entries(raw.schedules)) {
+      if (!isMonth(key) || !value || typeof value !== 'object') continue;
+      const schedule = normalizeSchedule(value as Partial<MonthSchedule>, key);
+      // Schedules generated before the requirement model do not match it. Drop
+      // them, but keep committed months (their points are already counted).
+      if (sourceVersion < REQUIREMENTS_MODEL_VERSION && !schedule.committed) continue;
+      schedules[key] = schedule;
+    }
+  }
+
+  const rawSettings =
+    raw.settings && typeof raw.settings === 'object'
+      ? (raw.settings as Partial<AppData['settings']>)
+      : {};
+  const adminDigits = String(rawSettings.adminPersonalNumber ?? '').replace(/\D/g, '');
+
+  // Accounts: every soldier gets a personal number and a password.
+  const usedNumbers = new Set(soldiers.map((soldier) => soldier.personalNumber));
+  let nextNumber = FIRST_GENERATED_PERSONAL_NUMBER;
+  const soldiersWithAccounts = soldiers.map((soldier) => {
+    let personalNumber = soldier.personalNumber;
+    if (!personalNumber) {
+      while (usedNumbers.has(String(nextNumber))) nextNumber += 1;
+      personalNumber = String(nextNumber);
+      usedNumbers.add(personalNumber);
+      nextNumber += 1;
+    }
+    return {
+      ...soldier,
+      personalNumber,
+      password: soldier.password || (isRemoteEnabled ? '' : personalNumber),
+    };
+  });
+
+  const requestedRole =
+    rawSettings.currentRole === 'admin' || rawSettings.currentRole === 'soldier'
+      ? rawSettings.currentRole
+      : 'guest';
+  const requestedSoldierId =
+    typeof rawSettings.currentSoldierId === 'string' ? rawSettings.currentSoldierId : null;
+  const currentSoldierId =
+    requestedRole === 'soldier' &&
+    requestedSoldierId &&
+    soldiersWithAccounts.some((soldier) => soldier.id === requestedSoldierId)
+      ? requestedSoldierId
+      : null;
+
+  // A build older than v6 shipped a default admin password in the source. Drop
+  // it on upgrade so every installation keeps its own credentials only. On the
+  // shared server the browser never holds a password at all.
+  const adminPassword =
+    !isRemoteEnabled && sourceVersion >= 6 && typeof rawSettings.adminPassword === 'string'
+      ? rawSettings.adminPassword
+      : '';
+
+  return migrateLegacyHours(
+    {
+      version: DATA_VERSION,
+      soldiers: soldiersWithAccounts,
+      dutyTypes,
+      constraints,
+      requirements,
+      schedules,
+      settings: {
+        pointsBaseline:
+          typeof rawSettings.pointsBaseline === 'number' &&
+          Number.isFinite(rawSettings.pointsBaseline)
+            ? rawSettings.pointsBaseline
+            : DEFAULT_SETTINGS.pointsBaseline,
+        enforceNoConsecutiveDays:
+          typeof rawSettings.enforceNoConsecutiveDays === 'boolean'
+            ? rawSettings.enforceNoConsecutiveDays
+            : DEFAULT_SETTINGS.enforceNoConsecutiveDays,
+        adminPersonalNumber: adminDigits,
+        adminPassword,
+        currentRole: currentSoldierId
+          ? 'soldier'
+          : requestedRole === 'admin' && (isRemoteEnabled || adminPassword)
+            ? 'admin'
+            : 'guest',
+        currentSoldierId,
+      },
+    },
+    sourceVersion,
+  );
+}
+
+export function loadData(): AppData {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultData();
+    return normalizeData(JSON.parse(raw));
+  } catch (error) {
+    console.error('Failed to load saved data', error);
+    return createDefaultData();
+  }
+}
+
+/**
+ * The local copy left in this browser, if it holds anything worth keeping.
+ * Used once, when an admin signs in to a server that has no document yet, so a
+ * roster that was typed before the server existed is not lost.
+ */
+export function loadLocalCacheForMigration(): AppData | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const local = normalizeData(JSON.parse(raw));
+    const hasData =
+      local.soldiers.length > 0 ||
+      local.requirements.length > 0 ||
+      Object.keys(local.schedules).length > 0;
+    return hasData ? local : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveData(data: AppData): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (error) {
+    console.error('Failed to save data', error);
+  }
+}
+
+export function downloadJsonBackup(data: AppData): void {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `toranut-backup-${stamp}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function importJsonFile(file: File): Promise<AppData> {
+  const text = await file.text();
+  const parsed: unknown = JSON.parse(text);
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    (!Array.isArray((parsed as AppData).soldiers) &&
+      !Array.isArray((parsed as AppData).dutyTypes))
+  ) {
+    throw new Error('Invalid backup file');
+  }
+  return normalizeData(parsed);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Shared server helpers (Supabase). Every function here is pure: they only   */
+/* reshape data. Network calls live in `remoteService.ts`.                    */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The document that lives in `app_state` is readable by every signed-in user.
+ * It therefore carries the roster and the schedule, never a password, an admin
+ * credential, a soldier's request, attached documents or constraint reasons.
+ * Those belong to `soldier_submissions`, where Row Level Security limits each
+ * soldier to his own row.
+ */
+export function stripForSharedState(data: AppData): AppData {
+  return {
+    version: DATA_VERSION,
+    soldiers: data.soldiers.map((soldier) => ({
+      ...soldier,
+      password: '',
+      exemptionRequest: { text: '', documents: [], updatedAt: null },
+      serviceRequest: { text: '', documents: [], updatedAt: null },
+    })),
+    dutyTypes: data.dutyTypes,
+    constraints: [],
+    requirements: data.requirements,
+    schedules: data.schedules,
+    settings: {
+      ...data.settings,
+      adminPersonalNumber: '',
+      adminPassword: '',
+      currentRole: 'guest',
+      currentSoldierId: null,
+    },
+  };
+}
+
+/** One `soldier_submissions` row, already typed and validated. */
+export interface SubmissionInput {
+  soldierId: string;
+  constraints: unknown;
+  exemptionRequest: unknown;
+  serviceRequest: unknown;
+}
+
+export function normalizeSubmission(input: SubmissionInput): SoldierSubmission | null {
+  if (!input || typeof input.soldierId !== 'string' || !input.soldierId) return null;
+  const constraints: MonthlyConstraint[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(input.constraints)) {
+    for (const item of input.constraints) {
+      const constraint = normalizeConstraint(item as Partial<MonthlyConstraint>);
+      if (!constraint || constraint.soldierId !== input.soldierId) continue;
+      const key = `${constraint.month}|${constraint.date}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      constraints.push(constraint);
+    }
+  }
+  return {
+    soldierId: input.soldierId,
+    constraints,
+    exemptionRequest: normalizeRequest(input.exemptionRequest),
+    serviceRequest: normalizeRequest(input.serviceRequest),
+  };
+}
+
+/**
+ * Put the soldiers' own submissions back into the document the app works with.
+ * An admin receives every row; a soldier receives only his own, which is
+ * exactly what his area needs.
+ */
+export function mergeSubmissions(data: AppData, submissions: SoldierSubmission[]): AppData {
+  if (submissions.length === 0) return data;
+  const bySoldier = new Map(submissions.map((item) => [item.soldierId, item]));
+  const soldiers = data.soldiers.map((soldier) => {
+    const submission = bySoldier.get(soldier.id);
+    if (!submission) return soldier;
+    return {
+      ...soldier,
+      exemptionRequest: submission.exemptionRequest,
+      serviceRequest: submission.serviceRequest,
+    };
+  });
+  const constraints = submissions.flatMap((item) => item.constraints);
+  return { ...data, soldiers, constraints };
+}
+
