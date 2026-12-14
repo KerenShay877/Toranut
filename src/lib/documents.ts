@@ -109,24 +109,45 @@ export function documentSizeLabel(doc: SoldierDocument): string {
   return `${(doc.size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Open the stored copy in a new tab (image or PDF). */
-export async function openDocument(doc: SoldierDocument): Promise<void> {
-  try {
-    let href = doc.dataUrl ?? '';
-    if (!href && doc.storagePath) {
-      href = await signedDocumentUrl(doc.storagePath);
-    }
-    if (!href) throw new Error('המסמך אינו זמין');
+/** Open a ready URL in a new tab. */
+function openHref(href: string, name: string): void {
+  const link = document.createElement('a');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
 
-    const link = document.createElement('a');
-    link.href = href;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.download = doc.name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } catch {
-    window.alert('לא ניתן לפתוח את המסמך כרגע — בדוק את החיבור לאינטרנט ונסה שוב');
+/**
+ * Open the stored copy in a new tab (image or PDF). A stored document needs a
+ * signed link first, which takes a moment: the tab is opened right away inside
+ * the click (so phones do not treat it as a popup) and then pointed at the file.
+ */
+export function openDocument(doc: SoldierDocument): void {
+  if (doc.dataUrl) {
+    openHref(doc.dataUrl, doc.name);
+    return;
   }
+  if (!doc.storagePath) {
+    window.alert('המסמך אינו זמין');
+    return;
+  }
+
+  const placeholder = window.open('about:blank', '_blank');
+  signedDocumentUrl(doc.storagePath)
+    .then((href) => {
+      if (placeholder && !placeholder.closed) {
+        placeholder.opener = null;
+        placeholder.location.replace(href);
+      } else {
+        openHref(href, doc.name);
+      }
+    })
+    .catch(() => {
+      placeholder?.close();
+      window.alert('לא ניתן לפתוח את המסמך כרגע — בדוק את החיבור לאינטרנט ונסה שוב');
+    });
 }
