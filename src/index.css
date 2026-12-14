@@ -3,7 +3,17 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 html {
+  -webkit-text-size-adjust: 100%;
   color-scheme: light;
+}
+
+/* A phone zooms the page when a field smaller than 16px gets focus. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 html.dark {

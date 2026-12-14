@@ -536,16 +536,16 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80">
         <div className="h-1 w-full bg-gradient-to-l from-indigo-500 via-violet-500 to-fuchsia-500" />
 
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-2xl shadow-lg shadow-indigo-500/25">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-xl shadow-lg shadow-indigo-500/25 sm:h-11 sm:w-11 sm:text-2xl">
               🪖
             </span>
             <div>
-              <h1 className="bg-gradient-to-l from-indigo-700 to-fuchsia-700 bg-clip-text text-xl font-extrabold leading-tight text-transparent dark:from-indigo-200 dark:to-fuchsia-200">
+              <h1 className="bg-gradient-to-l from-indigo-700 to-fuchsia-700 bg-clip-text text-lg font-extrabold leading-tight text-transparent sm:text-xl dark:from-indigo-200 dark:to-fuchsia-200">
                 תורנות
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
                 ניהול ושיבוץ תורנויות
               </p>
             </div>
@@ -585,10 +585,12 @@ export default function App() {
                   onClick={() => downloadJsonBackup(data)}
                   title="הורדת גיבוי מלא של הנתונים"
                 >
-                  ⬇ גיבוי
+                  <span aria-hidden="true">⬇</span>
+                  <span className="hidden sm:inline">גיבוי</span>
                 </Button>
                 <Button onClick={() => fileInputRef.current?.click()} title="ייבוא קובץ גיבוי">
-                  ⬆ ייבוא
+                  <span aria-hidden="true">⬆</span>
+                  <span className="hidden sm:inline">ייבוא</span>
                 </Button>
                 <input
                   ref={fileInputRef}
@@ -612,13 +614,13 @@ export default function App() {
               />
             )}
             {manageTabs.map(renderTab)}
-            <span className="grow" />
+            <span className="hidden grow sm:block" />
             {accountTabs.map(renderTab)}
           </div>
         </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6">
         {!remoteReady && (
           <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 dark:border-indigo-400/40 dark:bg-indigo-500/10 dark:text-indigo-200">
             טוען נתונים…

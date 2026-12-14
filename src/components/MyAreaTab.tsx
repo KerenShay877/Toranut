@@ -24,6 +24,8 @@ import {
   fileToDocument,
   openDocument,
 } from '../lib/documents';
+import { isRemoteEnabled } from '../lib/supabase';
+import { uploadSoldierDocument } from '../services/documentStorage';
 import { assignmentEnd, isGraceForStart } from '../lib/slots';
 import { Badge, Button, Card, inputClass } from './ui';
 
@@ -77,7 +79,9 @@ function RequestEditor({
     try {
       const added: SoldierDocument[] = [];
       for (const file of files.slice(0, room)) {
-        added.push(await fileToDocument(file));
+        added.push(
+          await fileToDocument(file, isRemoteEnabled ? uploadSoldierDocument : undefined),
+        );
       }
       onUpdate({
         documents: [...request.documents, ...added],
@@ -150,7 +154,7 @@ function RequestEditor({
             >
               <button
                 type="button"
-                onClick={() => openDocument(document)}
+                onClick={() => void openDocument(document)}
                 className="truncate text-right font-medium text-indigo-700 underline decoration-dotted hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200"
               >
                 📎 {document.name}
@@ -409,7 +413,7 @@ export default function MyAreaTab({ data, month, onChange, notify, onLogout }: P
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
           {cells.map((date, index) => {
             if (!date) return <div key={`blank-${index}`} />;
             const reason = constraintsByDate.get(date);
@@ -424,7 +428,7 @@ export default function MyAreaTab({ data, month, onChange, notify, onLogout }: P
                 title={`${formatHebrewDate(date)}${
                   reason ? ` — ${reason}` : marked ? ' — לא זמין' : ''
                 }`}
-                className={`relative flex min-h-[3.25rem] flex-col items-center justify-center overflow-hidden rounded-xl border px-1 py-1 text-center transition ${
+                className={`relative flex min-h-[3rem] flex-col items-center justify-center overflow-hidden rounded-xl border px-1 py-1 text-center transition sm:min-h-[3.25rem] ${
                   marked
                     ? 'border-rose-500 bg-rose-500 text-white shadow-md shadow-rose-500/25 hover:bg-rose-600 dark:border-rose-400 dark:bg-rose-600 dark:hover:bg-rose-500'
                     : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/10'

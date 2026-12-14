@@ -100,19 +100,28 @@ const isTime = (value: unknown): value is string =>
   typeof value === 'string' && TIME_RE.test(value);
 
 function normalizeDocument(input: Partial<SoldierDocument>): SoldierDocument | null {
-  if (typeof input.dataUrl !== 'string' || !input.dataUrl.startsWith('data:')) return null;
-  return {
+  const dataUrl =
+    typeof input.dataUrl === 'string' && input.dataUrl.startsWith('data:')
+      ? input.dataUrl
+      : undefined;
+  const storagePath =
+    typeof input.storagePath === 'string' && input.storagePath ? input.storagePath : undefined;
+  if (!dataUrl && !storagePath) return null;
+
+  const document: SoldierDocument = {
     id: typeof input.id === 'string' && input.id ? input.id : newId('doc'),
     name: typeof input.name === 'string' && input.name ? input.name : 'מסמך',
     mime: typeof input.mime === 'string' ? input.mime : 'application/octet-stream',
     size:
       typeof input.size === 'number' && Number.isFinite(input.size)
         ? input.size
-        : Math.round(input.dataUrl.length * 0.75),
+        : Math.round((dataUrl?.length ?? 0) * 0.75),
     uploadedAt:
       typeof input.uploadedAt === 'string' ? input.uploadedAt : new Date().toISOString(),
-    dataUrl: input.dataUrl,
   };
+  if (dataUrl) document.dataUrl = dataUrl;
+  if (storagePath) document.storagePath = storagePath;
+  return document;
 }
 
 function normalizeRequest(input: unknown): SoldierRequest {

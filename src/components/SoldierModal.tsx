@@ -45,7 +45,7 @@ function RequestSummary({ title, request }: { title: string; request: SoldierReq
                 <li key={document.id}>
                   <button
                     type="button"
-                    onClick={() => openDocument(document)}
+                    onClick={() => void openDocument(document)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 underline decoration-dotted hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200"
                   >
                     📎 {document.name} ({documentSizeLabel(document)})

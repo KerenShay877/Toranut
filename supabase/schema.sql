@@ -1,9 +1,11 @@
 -- Toranut — shared server schema for Supabase (PostgreSQL).
 --
--- Run this once in the Supabase SQL editor (Dashboard -> SQL Editor -> New query).
--- It creates the tables, the Row Level Security policies and the documents
--- bucket. Nothing here contains a password: logins are handled by Supabase Auth,
--- which stores salted hashes and never exposes them to the browser.
+-- Run this in the Supabase SQL editor (Dashboard -> SQL Editor -> New query).
+-- It is safe to run again at any time: it creates missing objects, resets every
+-- policy on the app's tables (so a leftover policy can never block a soldier's
+-- save) and re-creates the correct ones. Nothing here contains a password:
+-- logins are handled by Supabase Auth, which stores salted hashes and never
+-- exposes them to the browser.
 
 create extension if not exists pgcrypto;
 
@@ -21,6 +23,21 @@ create table if not exists public.profiles (
 
 -- Older runs created these as uuid; roster ids never were valid uuids.
 alter table public.profiles alter column soldier_id type text using soldier_id::text;
+
+-- Reset every policy on the table before the correct ones below are created.
+-- An older (or hand-written) policy with a different name would otherwise stay
+-- in place and block writes without any visible reason.
+do $$
+declare
+  existing record;
+begin
+  for existing in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'profiles'
+  loop
+    execute format('drop policy %I on public.profiles', existing.policyname);
+  end loop;
+end $$;
 
 alter table public.profiles enable row level security;
 
@@ -56,6 +73,18 @@ create table if not exists public.app_state (
   updated_at timestamptz not null default now()
 );
 
+do $$
+declare
+  existing record;
+begin
+  for existing in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'app_state'
+  loop
+    execute format('drop policy %I on public.app_state', existing.policyname);
+  end loop;
+end $$;
+
 alter table public.app_state enable row level security;
 
 drop policy if exists "state read for signed in" on public.app_state;
@@ -88,6 +117,23 @@ create table if not exists public.soldier_submissions (
 );
 
 alter table public.soldier_submissions alter column soldier_id type text using soldier_id::text;
+
+-- This is the table soldiers write from האזור שלי. A leftover policy (for
+-- example one that compared `soldier_id` to `auth.uid()`, back when roster ids
+-- were uuids) makes every save fail with
+-- `new row violates row-level security policy`. Clear them all, then create the
+-- three policies this table needs.
+do $$
+declare
+  existing record;
+begin
+  for existing in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'soldier_submissions'
+  loop
+    execute format('drop policy %I on public.soldier_submissions', existing.policyname);
+  end loop;
+end $$;
 
 alter table public.soldier_submissions enable row level security;
 

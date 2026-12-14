@@ -49,8 +49,17 @@ export interface SoldierDocument {
   /** Original size in bytes. */
   size: number;
   uploadedAt: string;
-  /** Base64 data URL. Stored in this browser only — there is no server. */
-  dataUrl: string;
+  /**
+   * Base64 data URL. Used without a server, and for an older document that was
+   * saved before the file moved to storage. Empty when `storagePath` is set.
+   */
+  dataUrl?: string;
+  /**
+   * Path inside the private `soldier-documents` bucket
+   * (`<user_id>/<doc id>-<file name>`). The file itself never travels inside
+   * the JSON document, so a 10MB scan does not get re-uploaded on every save.
+   */
+  storagePath?: string;
 }
 
 /**

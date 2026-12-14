@@ -461,7 +461,72 @@ export default function ScheduleTab({
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Phone layout: one compact row per day, so nothing has to be zoomed. */}
+        <div className="lg:hidden">
+          {dates.map((date) => {
+            const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
+            const isToday = date === today;
+            const dayAssignments = assignmentsByDate.get(date) ?? [];
+            return (
+              <div
+                key={date}
+                className={`border-b border-slate-200 px-3 py-1.5 last:border-b-0 dark:border-slate-800 ${
+                  weekend ? 'bg-amber-50/50 dark:bg-amber-400/[0.04]' : 'bg-white dark:bg-slate-900'
+                } ${isToday ? 'border-r-4 border-r-indigo-500' : ''}`}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
+                      isToday
+                        ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                        : weekend
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {Number(date.slice(-2))}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {WEEKDAY_LABELS[weekdayOf(date)]}
+                  </span>
+                  {isToday && (
+                    <span className="rounded-full bg-indigo-100 px-2 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
+                      היום
+                    </span>
+                  )}
+                  {dayAssignments.length === 0 && (
+                    <span className="text-[11px] text-slate-300 dark:text-slate-600">—</span>
+                  )}
+                </div>
+
+                {dayAssignments.length > 0 && (
+                  <div className="mt-1 space-y-1">
+                    {dayAssignments.map((assignment) => {
+                      const duty = dutyById.get(assignment.dutyTypeId);
+                      if (!duty) return null;
+                      const soldier = assignment.soldierId
+                        ? soldierById.get(assignment.soldierId)
+                        : undefined;
+                      return (
+                        <CalendarEntry
+                          key={`${assignment.id}-${date}-mobile`}
+                          assignment={assignment}
+                          duty={duty}
+                          soldier={soldier}
+                          date={date}
+                          canOpen={canOpenCard}
+                          onOpen={() => setCardId(assignment.id)}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto lg:block">
           <div className="min-w-[1120px]">
             <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-100/80 dark:border-slate-800 dark:bg-slate-800/40">
               {WEEKDAY_LABELS.map((label, index) => (

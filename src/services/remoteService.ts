@@ -37,6 +37,9 @@ function describeError(error: unknown): string {
   if (/Invalid login credentials/i.test(message)) return 'מספר אישי או סיסמה שגויים';
   if (/Email not confirmed/i.test(message)) return 'החשבון עדיין לא אושר בשרת';
   if (/duplicate key|already registered/i.test(message)) return 'המספר האישי הזה כבר רשום במערכת';
+  if (/row-level security|permission denied/i.test(message)) {
+    return 'השרת סירב לשמור את הנתונים. יש להריץ מחדש את קובץ ההרשאות (supabase/schema.sql) ב-Supabase.';
+  }
   if (/Failed to fetch|NetworkError|Load failed/i.test(message)) return REMOTE_UNAVAILABLE;
   return message || 'שגיאה לא צפויה בחיבור לשרת';
 }
