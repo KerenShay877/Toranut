@@ -2,13 +2,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// GitHub Pages serves the app from https://<user>.github.io/<repo>/.
-// The base path is only applied to production builds so `npm run dev` keeps
-// working at http://localhost:5173/.
-const PAGES_BASE = '/Toranut/';
-
+// Assets use a relative path so the same build works on any static host:
+// GitHub Pages serves from https://<user>.github.io/<repo>/, while Cloudflare
+// Pages, Netlify and Vercel serve from the domain root. Relative paths are
+// correct in both cases (the app has no client-side routing).
 export default defineConfig(({ command }) => ({
-  base: command === 'build' ? PAGES_BASE : '/',
+  base: command === 'build' ? './' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
