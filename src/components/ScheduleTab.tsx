@@ -19,9 +19,8 @@ import {
   buildDutySlots,
   isGraceForStart,
 } from '../lib/slots';
-import { getMonthPoints } from '../lib/points';
 import { formatPoints, round2 } from '../lib/utils';
-import { buildWhatsappText, exportScheduleExcel } from '../services/exportService';
+import { commitMonthPoints, getMonthPoints, uncommitMonthPoints } from '../lib/points';
 import { Badge, Button, Modal, inputClass } from './ui';
 
 const WEEKDAY_LABELS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -229,33 +228,7 @@ export default function ScheduleTab({
       return;
     }
 
-    const perSoldier: Record<string, number> = {};
-    for (const assignment of schedule.assignments) {
-      if (!assignment.soldierId) continue;
-      const duty = dutyById.get(assignment.dutyTypeId);
-      if (!duty) continue;
-      perSoldier[assignment.soldierId] = round2(
-        (perSoldier[assignment.soldierId] ?? 0) + duty.pointWeight,
-      );
-    }
-
-    onChange((prev) => ({
-      ...prev,
-      soldiers: prev.soldiers.map((soldier) =>
-        perSoldier[soldier.id]
-          ? { ...soldier, points: round2(soldier.points + perSoldier[soldier.id]!) }
-          : soldier,
-      ),
-      schedules: {
-        ...prev.schedules,
-        [month]: {
-          ...prev.schedules[month]!,
-          committed: true,
-          committedAt: new Date().toISOString(),
-          committedPoints: perSoldier,
-        },
-      },
-    }));
+    onChange((prev) => commitMonthPoints(prev, month));
     notify('השיבוץ אושר והניקוד עודכן');
   };
 
@@ -268,27 +241,7 @@ export default function ScheduleTab({
     ) {
       return;
     }
-    const snapshot = schedule.committedPoints;
-    onChange((prev) => ({
-      ...prev,
-      soldiers: prev.soldiers.map((soldier) =>
-        snapshot[soldier.id]
-          ? {
-              ...soldier,
-              points: round2(soldier.points - snapshot[soldier.id]!),
-            }
-          : soldier,
-      ),
-      schedules: {
-        ...prev.schedules,
-        [month]: {
-          ...prev.schedules[month]!,
-          committed: false,
-          committedAt: null,
-          committedPoints: {},
-        },
-      },
-    }));
+    onChange((prev) => uncommitMonthPoints(prev, month));
     notify('אישור הניקוד בוטל');
   };
 
@@ -362,30 +315,6 @@ export default function ScheduleTab({
     }));
   };
 
-  const exportExcel = () => {
-    if (!schedule) {
-      notify('אין שיבוץ לייצוא בחודש זה');
-      return;
-    }
-    if (exportScheduleExcel(data, month)) {
-      notify('קובץ האקסל הורד');
-    }
-  };
-
-  const copySummary = async () => {
-    const text = buildWhatsappText(data, month);
-    if (!text) {
-      notify('אין שיבוץ להעתקה בחודש זה');
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      notify('סיכום השיבוץ הועתק ללוח');
-    } catch {
-      notify('לא ניתן להעתיק אוטומטית — נסה לייצא לאקסל');
-    }
-  };
-
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/70 sm:p-5">
@@ -431,44 +360,34 @@ export default function ScheduleTab({
       </section>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-sm">
-            {schedule ? (
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                {assignedSlots} שיבוצים בחודש
-              </span>
-            ) : (
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                אין שיבוץ לחודש זה
-              </span>
-            )}
-          </div>
+        {schedule && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {assignedSlots} שיבוצים בחודש
+            </span>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {canEdit &&
-              schedule &&
-              (schedule.committed ? (
-                <Button variant="danger" onClick={uncommit} className="text-xs sm:text-sm">
-                  בטל אישור ניקוד
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {schedule.committed ? (
+                  <Button variant="danger" onClick={uncommit} className="text-xs sm:text-sm">
+                    בטל אישור ניקוד
+                  </Button>
+                ) : (
+                  <Button
+                    variant="success"
+                    onClick={commit}
+                    className="text-xs font-semibold sm:text-sm"
+                  >
+                    אשר שיבוץ ועדכן ניקוד
+                  </Button>
+                )}
+                <Button variant="ghost" onClick={clearSchedule} className="text-xs sm:text-sm">
+                  מחיקת השיבוץ
                 </Button>
-              ) : (
-                <Button variant="success" onClick={commit} className="text-xs font-semibold sm:text-sm">
-                  אשר שיבוץ ועדכן ניקוד
-                </Button>
-              ))}
-            <Button onClick={copySummary} disabled={!schedule} className="text-xs sm:text-sm">
-              העתקת סיכום
-            </Button>
-            <Button onClick={exportExcel} disabled={!schedule} className="text-xs sm:text-sm">
-              ייצוא לאקסל
-            </Button>
-            {canEdit && schedule && (
-              <Button variant="ghost" onClick={clearSchedule} className="text-xs sm:text-sm">
-                מחיקת השיבוץ
-              </Button>
+              </div>
             )}
           </div>
-        </div>
+        )}
 
         {/* Phone board: one square month grid, then the duties of the chosen day. */}
         <div className="lg:hidden">

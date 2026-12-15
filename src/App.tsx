@@ -42,7 +42,56 @@ import UsersTab from './components/UsersTab';
 import MonthPicker from './components/MonthPicker';
 import NavTabs from './components/NavTabs';
 import type { NavTab } from './components/NavTabs';
-import { Button } from './components/ui';
+import { IconButton, Menu } from './components/ui';
+import type { MenuItem } from './components/ui';
+import { buildWhatsappText, exportScheduleExcel } from './services/exportService';
+
+const svgProps = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+};
+
+function RefreshIcon({ spinning = false }: { spinning?: boolean }) {
+  return (
+    <svg {...svgProps} className={`h-4 w-4 ${spinning ? 'animate-spin' : ''}`}>
+      <path d="M21 12a9 9 0 1 1-3.2-6.9" />
+      <path d="M21 3v6h-6" />
+    </svg>
+  );
+}
+
+function SunIcon() {
+  return (
+    <svg {...svgProps} className="h-4 w-4">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg {...svgProps} className="h-4 w-4">
+      <path d="M20 14.4A8.5 8.5 0 0 1 9.6 4a8.5 8.5 0 1 0 10.4 10.4z" />
+    </svg>
+  );
+}
+
+function DotsIcon() {
+  return (
+    <svg {...svgProps} className="h-4 w-4">
+      <circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 
 const TABS: NavTab[] = [
   { id: 'schedule', labelHe: 'לוח שיבוצים', roles: ['admin', 'soldier', 'guest'], group: 'main' },
@@ -486,76 +535,104 @@ export default function App() {
     return null;
   };
 
+  const exportExcel = () => {
+    if (exportScheduleExcel(data, month)) {
+      notify('קובץ האקסל הורד');
+    }
+  };
+
+  const copySummary = async () => {
+    const text = buildWhatsappText(data, month);
+    if (!text) {
+      notify('אין שיבוץ להעתקה בחודש זה');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      notify('סיכום השיבוץ הועתק ללוח');
+    } catch {
+      notify('לא ניתן להעתיק אוטומטית — נסה לייצא לאקסל');
+    }
+  };
+
+  const monthActions: MenuItem[] = [
+    { label: 'ייצוא לאקסל', hint: 'קובץ שיבוץ של החודש', onSelect: exportExcel },
+    { label: 'העתקת סיכום', hint: 'להודעה ב־WhatsApp', onSelect: () => void copySummary() },
+  ];
+  if (isAdmin) {
+    monthActions.push(
+      {
+        label: 'הורדת גיבוי',
+        hint: 'כל הנתונים כקובץ JSON',
+        onSelect: () => downloadJsonBackup(data),
+      },
+      {
+        label: 'ייבוא גיבוי',
+        hint: 'החלפת הנתונים בקובץ',
+        onSelect: () => fileInputRef.current?.click(),
+      },
+    );
+  }
+
   return (
     <div dir="rtl" className="min-h-screen text-slate-800 dark:text-slate-100">
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-xl dark:bg-slate-950/85">
         <div className="h-1 w-full bg-gradient-to-l from-indigo-500 via-violet-500 to-fuchsia-500" />
 
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-xl shadow-lg shadow-indigo-500/25 sm:h-11 sm:w-11 sm:text-2xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex min-w-0 shrink items-center gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-xl shadow-lg shadow-indigo-500/25 sm:h-10 sm:w-10">
               🪖
             </span>
-            <div>
-              <h1 className="bg-gradient-to-l from-indigo-700 to-fuchsia-700 bg-clip-text text-lg font-extrabold leading-tight text-transparent sm:text-xl dark:from-indigo-200 dark:to-fuchsia-200">
+            <div className="hidden min-w-0 sm:block">
+              <h1 className="bg-gradient-to-l from-indigo-700 to-fuchsia-700 bg-clip-text text-lg font-extrabold leading-tight text-transparent dark:from-indigo-200 dark:to-fuchsia-200">
                 תורנות
               </h1>
-              <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                 ניהול ושיבוץ תורנויות
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <MonthPicker month={month} onChange={setMonth} />
 
-            {isRemoteEnabled && role !== 'guest' && (
-              <Button
-                onClick={() => void refreshFromServer()}
-                disabled={remoteBusy || !remoteReady}
-                title="רענון הנתונים"
-                aria-label="רענון נתונים"
-                className="rounded-xl"
-              >
-                <span className={remoteBusy ? 'inline-block animate-spin' : ''} aria-hidden="true">
-                  🔄
-                </span>
-              </Button>
-            )}
-
-            <Button
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              title={theme === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
-              aria-label={theme === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
-              className="rounded-xl"
-            >
-              <span className="text-base leading-none" aria-hidden="true">
-                {theme === 'dark' ? '☀' : '☾'}
-              </span>
-            </Button>
-
-            {isAdmin && (
-              <>
-                <Button
-                  onClick={() => downloadJsonBackup(data)}
-                  title="הורדת גיבוי מלא של הנתונים"
+            <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+              {isRemoteEnabled && role !== 'guest' && (
+                <IconButton
+                  label="רענון נתונים"
+                  onClick={() => void refreshFromServer()}
+                  disabled={remoteBusy || !remoteReady}
                 >
-                  <span aria-hidden="true">⬇</span>
-                  <span className="hidden sm:inline">גיבוי</span>
-                </Button>
-                <Button onClick={() => fileInputRef.current?.click()} title="ייבוא קובץ גיבוי">
-                  <span aria-hidden="true">⬆</span>
-                  <span className="hidden sm:inline">ייבוא</span>
-                </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  className="hidden"
-                  onChange={handleImport}
-                />
-              </>
-            )}
+                  <RefreshIcon spinning={remoteBusy} />
+                </IconButton>
+              )}
+
+              <IconButton
+                label={theme === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              >
+                {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              </IconButton>
+
+              <Menu
+                label={
+                  <>
+                    <DotsIcon />
+                    <span className="hidden text-xs font-semibold sm:inline">עוד</span>
+                  </>
+                }
+                items={monthActions}
+              />
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={handleImport}
+            />
           </div>
         </div>
 
@@ -588,7 +665,9 @@ export default function App() {
         {activeTab === 'myarea' && role === 'soldier' && (
           <MyAreaTab data={data} month={month} onChange={update} notify={notify} onLogout={logout} />
         )}
-        {activeTab === 'points' && isAdmin && <PointsTab data={data} month={month} />}
+        {activeTab === 'points' && isAdmin && (
+          <PointsTab data={data} month={month} onChange={update} notify={notify} />
+        )}
         {activeTab === 'scheduleSettings' && isAdmin && (
           <ScheduleSettingsTab
             data={data}

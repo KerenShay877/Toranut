@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { DUTY_COLORS, EXEMPTIONS, GUARD_DUTY_ID } from '../constants';
 import {
+  daysBetween,
   formatHebrewDate,
   formatHebrewMonth,
   formatShortDate,
@@ -26,7 +27,7 @@ import {
 } from '../lib/documents';
 import { isRemoteEnabled } from '../lib/supabase';
 import { uploadSoldierDocument } from '../services/documentStorage';
-import { assignmentEnd, isGraceForStart } from '../lib/slots';
+import { assignmentEnd, isInGrace } from '../lib/slots';
 import { Badge, Button, Card, inputClass } from './ui';
 
 const WEEKDAY_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
@@ -359,6 +360,10 @@ export default function MyAreaTab({ data, month, onChange, notify, onLogout }: P
     soldier.exemptions.includes(exemption.id),
   );
 
+  const daysLeft = soldier.graceUntil
+    ? Math.max(0, daysBetween(today, soldier.graceUntil))
+    : 0;
+
   const cells: (string | null)[] = [];
   if (dates.length > 0) {
     for (let index = 0; index < weekdayOf(dates[0]!); index += 1) cells.push(null);
@@ -382,10 +387,34 @@ export default function MyAreaTab({ data, month, onChange, notify, onLogout }: P
         </Button>
       </div>
 
-      {isGraceForStart(soldier, today) && (
-        <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-800 dark:border-indigo-400/30 dark:bg-indigo-500/10 dark:text-indigo-200">
-          אתה בתקופת חייל חדש: תשובץ רק כשאין חייל אחר זמין.
-        </p>
+      {isInGrace(soldier, today) && soldier.graceUntil && (
+        <Card className="border-indigo-200 bg-gradient-to-l from-indigo-50 to-white dark:border-indigo-400/30 dark:from-indigo-500/10 dark:to-slate-900/70">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                  אתה חייל חדש
+                </h3>
+                <Badge tone="indigo">תקופת חסד</Badge>
+              </div>
+              <p className="mt-1 text-sm text-indigo-900 dark:text-indigo-100">
+                עד {formatHebrewDate(soldier.graceUntil)} תשובץ לתורנות רק כשאין חייל אחר
+                זמין.
+              </p>
+              <p className="mt-1 text-xs text-indigo-700/80 dark:text-indigo-200/80">
+                אחרי התאריך הזה תיכנס לרשימה הרגילה, והשיבוץ האוטומטי יתחשב בך כמו בכל חייל.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/80 px-3 py-2 text-center shadow-sm dark:bg-slate-900/60">
+              <p className="text-2xl font-extrabold leading-none tabular-nums text-indigo-700 dark:text-indigo-200">
+                {daysLeft}
+              </p>
+              <p className="mt-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                {daysLeft === 0 ? 'היום האחרון' : daysLeft === 1 ? 'יום' : 'ימים'}
+              </p>
+            </div>
+          </div>
+        </Card>
       )}
 
       <Card>
