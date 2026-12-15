@@ -330,7 +330,7 @@ export default function UsersTab({
                           {soldier.fullName}
                           {!soldier.isActive && (
                             <span className="ms-1 text-xs text-slate-400 dark:text-slate-500">
-                              (בארכיון)
+                              (לא פעיל)
                             </span>
                           )}
                         </td>

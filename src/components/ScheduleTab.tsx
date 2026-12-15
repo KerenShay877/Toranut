@@ -4,6 +4,7 @@ import { DUTY_COLORS, GUARD_DUTY_ID } from '../constants';
 import {
   eachDate,
   formatDateRange,
+  formatHebrewDate,
   formatHebrewMonth,
   getMonthDates,
   todayKey,
@@ -11,7 +12,7 @@ import {
 } from '../lib/dates';
 import { getAssignmentWarnings } from '../lib/rules';
 import { GRACE_ASSIGNMENT_NOTE, generateAssignments } from '../lib/scheduler';
-import { generateGuardAssignments, guardSlotCount } from '../lib/guardScheduler';
+import { generateGuardAssignments } from '../lib/guardScheduler';
 import {
   assignmentEnd,
   assignmentLength,
@@ -21,9 +22,10 @@ import {
 import { getMonthPoints } from '../lib/points';
 import { formatPoints, round2 } from '../lib/utils';
 import { buildWhatsappText, exportScheduleExcel } from '../services/exportService';
-import { Badge, Button, Card, Modal, inputClass } from './ui';
+import { Badge, Button, Modal, inputClass } from './ui';
 
 const WEEKDAY_LABELS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const WEEKDAY_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 
 interface Props {
   data: AppData;
@@ -47,6 +49,8 @@ export default function ScheduleTab({
   onOpenSettings,
 }: Props) {
   const [cardId, setCardId] = useState<string | null>(null);
+  /** Phone board: the day whose duties are listed under the month grid. */
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   const schedule = data.schedules[month] as MonthSchedule | undefined;
   const dates = useMemo(() => getMonthDates(month), [month]);
@@ -57,13 +61,8 @@ export default function ScheduleTab({
       buildDutySlots(data, month).filter((slot) => slot.dutyTypeId !== GUARD_DUTY_ID).length,
     [data, month],
   );
-  const guardSlots = useMemo(() => guardSlotCount(data, month), [data, month]);
   const requirementCount = data.requirements.filter(
     (requirement) => requirement.month === month,
-  ).length;
-  const regularRequirementCount = data.requirements.filter(
-    (requirement) =>
-      requirement.month === month && requirement.dutyTypeId !== GUARD_DUTY_ID,
   ).length;
 
   const dutyTypes = data.dutyTypes.filter(
@@ -133,17 +132,25 @@ export default function ScheduleTab({
 
   const cardAssignment = schedule?.assignments.find((item) => item.id === cardId) ?? null;
 
+  /**
+   * The phone board starts on today (or the first day of the month) and follows
+   * the month picker: a date from another month is simply ignored.
+   */
+  const activeDate =
+    pickedDate && pickedDate.startsWith(month)
+      ? pickedDate
+      : dates.includes(today)
+        ? today
+        : (dates[0] ?? '');
+  const activeAssignments = assignmentsByDate.get(activeDate) ?? [];
+
   const generate = () => {
     if (activeSoldiers.length === 0) {
       notify('אין חיילים פעילים — יש להוסיף חיילים לפני שיבוץ');
       return;
     }
-    if (plannedSlots === 0 && guardSlots === 0) {
-      notify('אין דרישות תורנות לחודש זה — הוסף אותן ב״דרישות החודש״');
-      return;
-    }
     if (plannedSlots === 0) {
-      notify('הדרישות שהוזנו הן הגנ״ש בלבד, והוא משובץ בנפרד מהתורנויות הרגילות');
+      notify('אין דרישות תורנות לחודש זה — הוסף אותן ב״דרישות החודש״');
       return;
     }
     if (schedule?.committed) {
@@ -189,7 +196,6 @@ export default function ScheduleTab({
         : 'השיבוץ נוצר בהצלחה',
     ];
     if (graceUsed > 0) parts.push(`${graceUsed} שיבוצים לחיילים חדשים`);
-    if (guardSlots > 0) parts.push('הגנ״ש אינו נכלל בשיבוץ האוטומטי');
     notify(parts.join(' · '));
   };
 
@@ -382,125 +388,264 @@ export default function ScheduleTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-            לוח שיבוצים — {formatHebrewMonth(month)}
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {schedule?.committed && <Badge tone="success">✓ הניקוד אושר</Badge>}
-          {graceAssignments > 0 && (
-            <Badge tone="indigo">🌱 חיילים חדשים: {graceAssignments}</Badge>
-          )}
-          {requirementsChanged && (
-            <Badge tone="soft">⚠️ הדרישות עודכנו — שבץ מחדש</Badge>
-          )}
-          {canEdit ? (
-            <Button variant="primary" onClick={generate}>
-              ⚡ שבץ אוטומטית
-            </Button>
-          ) : (
-            <Badge tone="info">👁️ צפייה בלבד</Badge>
-          )}
-        </div>
-      </div>
-
-      {canEdit && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-900/70">
-          <span className="text-slate-600 dark:text-slate-300">
-            {requirementCount === 0
-              ? 'לא הוזנו דרישות תורנות לחודש זה'
-              : regularRequirementCount === 0
-                ? 'הגנ״ש מוגדר בנפרד — אין דרישות לתורנויות הרגילות'
-                : 'דרישות החודש מוכנות לשיבוץ'}
-          </span>
-          <Button onClick={onOpenSettings}>⚙️ הגדרות השיבוץ</Button>
-        </div>
-      )}
-
-      {schedule && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="indigo">תורנויות: {assignedSlots}</Badge>
-          <div className="grow" />
-          {canEdit &&
-            (schedule.committed ? (
-              <Button variant="danger" onClick={uncommit}>
-                בטל אישור ניקוד
-              </Button>
-            ) : (
-              <Button variant="success" onClick={commit}>
-                ✓ אשר שיבוץ ועדכן ניקוד
-              </Button>
-            ))}
-          <Button onClick={exportExcel}>⬇ ייצוא לאקסל</Button>
-          <Button onClick={copySummary}>📋 העתק ל-WhatsApp</Button>
-          {canEdit && (
-            <Button variant="ghost" onClick={clearSchedule}>
-              מחיקת שיבוץ
-            </Button>
-          )}
-        </div>
-      )}
-
-      {schedule?.committed && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-          השיבוץ אושר והניקוד נספר.
-        </p>
-      )}
-
-      <Card className="overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50">
-          <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">
-            {formatHebrewMonth(month)}
-          </h3>
-          {canOpenCard && assignedSlots > 0 && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              לחצו על כרטיס לפרטים מלאים
+      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/70 sm:p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-300 sm:block">
+              לוח שיבוצים
             </p>
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white sm:mt-0.5 sm:text-2xl">
+              {formatHebrewMonth(month)}
+            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {schedule?.committed && <Badge tone="success">הניקוד אושר</Badge>}
+              {graceAssignments > 0 && (
+                <Badge tone="indigo">{graceAssignments} שיבוצים לחיילים חדשים</Badge>
+              )}
+              {requirementsChanged && (
+                <Badge tone="soft">הדרישות עודכנו — צריך לשבץ מחדש</Badge>
+              )}
+              {!schedule && <Badge tone="info">טרם נוצר שיבוץ לחודש זה</Badge>}
+            </div>
+          </div>
+
+          {canEdit && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                onClick={generate}
+                className="px-4 py-2 text-[15px] font-semibold"
+              >
+                שבץ אוטומטית
+              </Button>
+              <Button onClick={onOpenSettings}>דרישות החודש</Button>
+            </div>
           )}
         </div>
 
-        {/* Phone layout: one compact row per day, so nothing has to be zoomed. */}
+        {canEdit && requirementCount === 0 && (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
+            לא הוזנו דרישות תורנות לחודש זה.
+          </p>
+        )}
+      </section>
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+          <div className="flex items-center gap-2 text-sm">
+            {schedule ? (
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {assignedSlots} שיבוצים בחודש
+              </span>
+            ) : (
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                אין שיבוץ לחודש זה
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {canEdit &&
+              schedule &&
+              (schedule.committed ? (
+                <Button variant="danger" onClick={uncommit} className="text-xs sm:text-sm">
+                  בטל אישור ניקוד
+                </Button>
+              ) : (
+                <Button variant="success" onClick={commit} className="text-xs font-semibold sm:text-sm">
+                  אשר שיבוץ ועדכן ניקוד
+                </Button>
+              ))}
+            <Button onClick={copySummary} disabled={!schedule} className="text-xs sm:text-sm">
+              העתקת סיכום
+            </Button>
+            <Button onClick={exportExcel} disabled={!schedule} className="text-xs sm:text-sm">
+              ייצוא לאקסל
+            </Button>
+            {canEdit && schedule && (
+              <Button variant="ghost" onClick={clearSchedule} className="text-xs sm:text-sm">
+                מחיקת השיבוץ
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Phone board: one square month grid, then the duties of the chosen day. */}
         <div className="lg:hidden">
-          {dates.map((date) => {
-            const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
-            const isToday = date === today;
-            const dayAssignments = assignmentsByDate.get(date) ?? [];
-            return (
+          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+            {WEEKDAY_LETTERS.map((letter, index) => (
               <div
-                key={date}
-                className={`border-b border-slate-200 px-3 py-1.5 last:border-b-0 dark:border-slate-800 ${
-                  weekend ? 'bg-amber-50/50 dark:bg-amber-400/[0.04]' : 'bg-white dark:bg-slate-900'
-                } ${isToday ? 'border-r-4 border-r-indigo-500' : ''}`}
+                key={letter}
+                className={`py-1.5 text-center text-[11px] font-bold ${
+                  index >= 5
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
               >
-                <div className="flex items-center gap-2">
+                {letter}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-800">
+            {cells.map((date, index) => {
+              if (!date) {
+                return (
+                  <div
+                    key={`blank-${index}`}
+                    className="min-h-[3.6rem] bg-slate-50/70 dark:bg-slate-950/40"
+                  />
+                );
+              }
+              const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
+              const isToday = date === today;
+              const selected = date === activeDate;
+              const dayAssignments = assignmentsByDate.get(date) ?? [];
+              return (
+                <button
+                  key={date}
+                  type="button"
+                  onClick={() => setPickedDate(date)}
+                  aria-pressed={selected}
+                  aria-label={`${formatHebrewDate(date)} · ${dayAssignments.length} תורנויות`}
+                  className={`flex min-h-[3.6rem] flex-col items-stretch gap-1 p-1 text-center transition ${
+                    weekend
+                      ? 'bg-amber-50/70 dark:bg-amber-400/[0.06]'
+                      : 'bg-white dark:bg-slate-900'
+                  } ${
+                    selected
+                      ? 'ring-2 ring-inset ring-indigo-500 dark:ring-indigo-400'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                  }`}
+                >
                   <span
-                    className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
+                    className={`mx-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ${
                       isToday
                         ? 'bg-indigo-600 text-white dark:bg-indigo-500'
                         : weekend
                           ? 'text-amber-700 dark:text-amber-300'
-                          : 'text-slate-700 dark:text-slate-200'
+                          : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {Number(date.slice(-2))}
                   </span>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {WEEKDAY_LABELS[weekdayOf(date)]}
+                  <span className="mt-0.5 flex flex-col items-stretch gap-[2px]">
+                    {dayAssignments.slice(0, 3).map((assignment) => {
+                      const duty = dutyById.get(assignment.dutyTypeId);
+                      if (!duty) return null;
+                      return (
+                        <span
+                          key={`${assignment.id}-${date}`}
+                          className={`block h-1 w-full rounded-full ${DUTY_COLORS[duty.color].dot}`}
+                        />
+                      );
+                    })}
+                    {dayAssignments.length > 3 && (
+                      <span className="text-[9px] font-bold leading-none text-slate-500 dark:text-slate-400">
+                        +{dayAssignments.length - 3}
+                      </span>
+                    )}
                   </span>
-                  {isToday && (
-                    <span className="rounded-full bg-indigo-100 px-2 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
-                      היום
-                    </span>
-                  )}
-                  {dayAssignments.length === 0 && (
-                    <span className="text-[11px] text-slate-300 dark:text-slate-600">—</span>
-                  )}
-                </div>
+                </button>
+              );
+            })}
+          </div>
 
-                {dayAssignments.length > 0 && (
-                  <div className="mt-1 space-y-1">
+          <div className="border-t border-slate-200 bg-slate-50/60 px-3 py-3 dark:border-slate-800 dark:bg-slate-900/40">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                {activeDate ? formatHebrewDate(activeDate) : ''}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {activeAssignments.length === 0
+                  ? 'אין תורנויות'
+                  : `${activeAssignments.length} תורנויות`}
+              </span>
+            </div>
+            {activeAssignments.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                אין תורנויות ביום זה
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {activeAssignments.map((assignment) => {
+                  const duty = dutyById.get(assignment.dutyTypeId);
+                  if (!duty) return null;
+                  const soldier = assignment.soldierId
+                    ? soldierById.get(assignment.soldierId)
+                    : undefined;
+                  return (
+                    <CalendarEntry
+                      key={`${assignment.id}-${activeDate}-mobile`}
+                      assignment={assignment}
+                      duty={duty}
+                      soldier={soldier}
+                      date={activeDate}
+                      canOpen={canOpenCard}
+                      onOpen={() => setCardId(assignment.id)}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="hidden lg:block">
+          <div className="grid grid-cols-7 gap-px border-b border-slate-200 bg-slate-200 text-center dark:border-slate-800 dark:bg-slate-800">
+            {WEEKDAY_LABELS.map((label, index) => (
+              <div
+                key={label}
+                className={`bg-slate-50/80 py-2 text-[13px] font-semibold dark:bg-slate-800/40 ${
+                  index >= 5
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-800">
+            {cells.map((date, index) => {
+              if (!date) {
+                return (
+                  <div
+                    key={`blank-${index}`}
+                    className="min-h-[9rem] bg-slate-50/70 dark:bg-slate-950/40"
+                  />
+                );
+              }
+
+              const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
+              const isToday = date === today;
+              const dayAssignments = assignmentsByDate.get(date) ?? [];
+
+              return (
+                <div
+                  key={date}
+                  className={`min-h-[9rem] p-1.5 ${
+                    weekend
+                      ? 'bg-amber-50/60 dark:bg-amber-400/[0.05]'
+                      : 'bg-white dark:bg-slate-900'
+                  }`}
+                >
+                  <div className="mb-1 flex items-center gap-1">
+                    <span
+                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[13px] font-bold ${
+                        isToday
+                          ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                          : weekend
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      {Number(date.slice(-2))}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
                     {dayAssignments.map((assignment) => {
                       const duty = dutyById.get(assignment.dutyTypeId);
                       if (!duty) return null;
@@ -509,7 +654,7 @@ export default function ScheduleTab({
                         : undefined;
                       return (
                         <CalendarEntry
-                          key={`${assignment.id}-${date}-mobile`}
+                          key={`${assignment.id}-${date}`}
                           assignment={assignment}
                           duty={duty}
                           soldier={soldier}
@@ -520,107 +665,21 @@ export default function ScheduleTab({
                       );
                     })}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="hidden overflow-x-auto lg:block">
-          <div className="min-w-[1120px]">
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-100/80 dark:border-slate-800 dark:bg-slate-800/40">
-              {WEEKDAY_LABELS.map((label, index) => (
-                <div
-                  key={label}
-                  className={`border-l border-slate-200 px-2 py-2 text-center text-sm font-semibold last:border-l-0 dark:border-slate-800 ${
-                    index === 5 || index === 6
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {label}
                 </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7">
-              {cells.map((date, index) => {
-                if (!date) {
-                  return (
-                    <div
-                      key={`blank-${index}`}
-                      className="min-h-[150px] border-b border-l border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950/30"
-                    />
-                  );
-                }
-
-                const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
-                const isToday = date === today;
-                const dayAssignments = assignmentsByDate.get(date) ?? [];
-
-                return (
-                  <div
-                    key={date}
-                    className={`min-h-[150px] border-b border-l border-slate-200 p-2 transition dark:border-slate-800 ${
-                      weekend
-                        ? 'bg-amber-50/50 dark:bg-amber-400/[0.04]'
-                        : 'bg-white dark:bg-slate-900'
-                    } ${isToday ? 'ring-2 ring-inset ring-indigo-400/80 dark:ring-indigo-400/70' : ''}`}
-                  >
-                    <div className="mb-1.5 flex items-center justify-between gap-1">
-                      <span
-                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-sm font-bold ${
-                          isToday
-                            ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                            : weekend
-                              ? 'text-amber-700 dark:text-amber-300'
-                              : 'text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {Number(date.slice(-2))}
-                      </span>
-                      {isToday && (
-                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
-                          היום
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      {dayAssignments.map((assignment) => {
-                        const duty = dutyById.get(assignment.dutyTypeId);
-                        if (!duty) return null;
-                        const soldier = assignment.soldierId
-                          ? soldierById.get(assignment.soldierId)
-                          : undefined;
-                        return (
-                          <CalendarEntry
-                            key={`${assignment.id}-${date}`}
-                            assignment={assignment}
-                            duty={duty}
-                            soldier={soldier}
-                            date={date}
-                            canOpen={canOpenCard}
-                            onOpen={() => setCardId(assignment.id)}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+              );
+            })}
           </div>
         </div>
-      </Card>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
-        {dutyTypes.map((duty) => (
-          <span key={duty.id} className="inline-flex items-center gap-1.5">
-            <span className={`h-2.5 w-2.5 rounded-full ${DUTY_COLORS[duty.color].dot}`} />
-            {duty.nameHe}
-          </span>
-        ))}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-slate-200 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">מקרא</span>
+          {dutyTypes.map((duty) => (
+            <span key={duty.id} className="inline-flex items-center gap-1.5">
+              <span className={`h-2.5 w-2.5 rounded-full ${DUTY_COLORS[duty.color].dot}`} />
+              {duty.nameHe}
+            </span>
+          ))}
+        </div>
       </div>
 
       {canOpenCard && cardAssignment && schedule && (

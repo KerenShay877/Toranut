@@ -216,7 +216,7 @@ export default function SoldiersTab({
                             : 'border-slate-300 bg-slate-100 text-slate-500 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'
                         }`}
                       >
-                        {soldier.isActive ? 'פעיל' : 'בארכיון'}
+                        {soldier.isActive ? 'פעיל' : 'לא פעיל'}
                       </button>
                     </td>
                     <td className="px-4 py-3 font-semibold text-indigo-700 dark:text-indigo-300">
@@ -266,7 +266,7 @@ export default function SoldiersTab({
       </Card>
 
       <p className="text-xs text-slate-400 dark:text-slate-500">
-        חייל בארכיון נשמר עם הניקוד שלו אך לא משובץ. חיילים חדשים מנוהלים בלשונית חיילים
+        חייל לא פעיל נשמר עם הניקוד שלו אך לא משובץ. חיילים חדשים מנוהלים בלשונית חיילים
         חדשים.
       </p>
 

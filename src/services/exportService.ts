@@ -92,7 +92,7 @@ function buildSummaryRows(data: AppData, month: string): (string | number)[][] {
   for (const soldier of soldiers) {
     rows.push([
       soldier.fullName,
-      soldier.isActive ? 'פעיל' : 'בארכיון',
+      soldier.isActive ? 'פעיל' : 'לא פעיל',
       monthCounts.get(soldier.id) ?? 0,
       monthPoints.get(soldier.id) ?? 0,
       round2(soldier.points + (schedule?.committed ? 0 : (monthPoints.get(soldier.id) ?? 0))),

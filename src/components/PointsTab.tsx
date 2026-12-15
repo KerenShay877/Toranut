@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { AppData } from '../types';
 import { DUTY_COLORS } from '../constants';
 import { formatHebrewMonth } from '../lib/dates';
 import { getMonthDutyCounts, getMonthPoints } from '../lib/points';
 import { formatPoints } from '../lib/utils';
-import { Badge, Button, Card } from './ui';
+import { Card } from './ui';
 
 interface Props {
   data: AppData;
@@ -16,15 +16,13 @@ interface Props {
  * board so soldiers and guests never see everybody's score.
  */
 export default function PointsTab({ data, month }: Props) {
-  const [onlyActive, setOnlyActive] = useState(true);
-
   const schedule = data.schedules[month];
   const monthPoints = useMemo(() => getMonthPoints(schedule, data), [schedule, data]);
   const monthCounts = useMemo(() => getMonthDutyCounts(schedule), [schedule]);
 
   const rows = useMemo(() => {
     return data.soldiers
-      .filter((soldier) => (onlyActive ? soldier.isActive : true))
+      .filter((soldier) => soldier.isActive)
       .map((soldier) => {
         const points = monthPoints.get(soldier.id) ?? 0;
         return {
@@ -38,7 +36,7 @@ export default function PointsTab({ data, month }: Props) {
         (a, b) =>
           b.points - a.points || a.soldier.fullName.localeCompare(b.soldier.fullName, 'he'),
       );
-  }, [data.soldiers, monthPoints, monthCounts, schedule, onlyActive]);
+  }, [data.soldiers, monthPoints, monthCounts, schedule]);
 
   const totalMonthPoints = rows.reduce((sum, row) => sum + row.points, 0);
   const soldiersWithDuty = rows.filter((row) => row.duties > 0).length;
@@ -55,9 +53,6 @@ export default function PointsTab({ data, month }: Props) {
             מי קיבל מה החודש, ומה הניקוד המצטבר שלו.
           </p>
         </div>
-        <Button onClick={() => setOnlyActive(!onlyActive)}>
-          {onlyActive ? '👁️ הצג גם חיילים בארכיון' : '👁️ הסתר חיילים בארכיון'}
-        </Button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -120,11 +115,6 @@ export default function PointsTab({ data, month }: Props) {
                 >
                   <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">
                     {soldier.fullName}
-                    {!soldier.isActive && (
-                      <Badge tone="info" className="ms-2">
-                        בארכיון
-                      </Badge>
-                    )}
                   </td>
                   <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{duties}</td>
                   <td className="px-4 py-3 font-semibold text-indigo-700 dark:text-indigo-300">
