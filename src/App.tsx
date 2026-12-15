@@ -555,12 +555,18 @@ export default function App() {
     }
   };
 
-  const monthActions: MenuItem[] = [
+  const topActions: MenuItem[] = [
+    {
+      label: theme === 'dark' ? 'מצב בהיר' : 'מצב כהה',
+      hint: 'תצוגת המסך',
+      onSelect: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+      mobileOnly: true,
+    },
     { label: 'ייצוא לאקסל', hint: 'קובץ שיבוץ של החודש', onSelect: exportExcel },
     { label: 'העתקת סיכום', hint: 'להודעה ב־WhatsApp', onSelect: () => void copySummary() },
   ];
   if (isAdmin) {
-    monthActions.push(
+    topActions.push(
       {
         label: 'הורדת גיבוי',
         hint: 'כל הנתונים כקובץ JSON',
@@ -611,6 +617,7 @@ export default function App() {
               <IconButton
                 label={theme === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="hidden sm:flex"
               >
                 {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
               </IconButton>
@@ -622,7 +629,7 @@ export default function App() {
                     <span className="hidden text-xs font-semibold sm:inline">עוד</span>
                   </>
                 }
-                items={monthActions}
+                items={topActions}
               />
             </div>
 

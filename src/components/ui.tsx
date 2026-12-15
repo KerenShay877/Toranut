@@ -58,6 +58,8 @@ export interface MenuItem {
   label: string;
   hint?: string;
   onSelect: () => void;
+  /** Only listed on phones, where the top bar has no room for another icon. */
+  mobileOnly?: boolean;
 }
 
 /**
@@ -123,7 +125,9 @@ export function Menu({
                 setOpen(false);
                 item.onSelect();
               }}
-              className="block w-full px-3 py-2 text-right text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+              className={`block w-full px-3 py-2 text-right text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800 ${
+                item.mobileOnly ? 'sm:hidden' : ''
+              }`}
             >
               {item.label}
               {item.hint && (
