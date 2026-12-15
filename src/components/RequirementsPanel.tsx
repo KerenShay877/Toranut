@@ -4,7 +4,7 @@ import { lastDayOfMonth } from '../lib/dates';
 import { buildDutySlots } from '../lib/slots';
 import { removeRequirement, updateRequirement } from '../lib/mutations';
 import { newId } from '../lib/utils';
-import { DUTY_COLORS } from '../constants';
+import { DUTY_COLORS, GUARD_DUTY_ID } from '../constants';
 import { Badge, Button, Card } from './ui';
 
 interface Props {
@@ -72,6 +72,17 @@ export default function RequirementsPanel({
       ...prev,
       requirements: [...prev.requirements, requirement],
     }));
+  };
+
+  const addGuardRequirement = () => {
+    const duty = duties.find((item) => item.id === GUARD_DUTY_ID);
+    if (!duty) return notify('סוג תורנות הגנ״ש לא קיים במערכת');
+    onChange((prev) => ({ ...prev, requirements: [...prev.requirements, {
+      id: newId('requirement'), month, dutyTypeId: GUARD_DUTY_ID, mode: 'block',
+      startDate: `${month}-01`, endDate: lastDayOfMonth(month),
+      startTime: duty.defaultStartTime, endTime: duty.defaultEndTime, quota: 1,
+    }] }));
+    notify('נוספה דרישת הגנ״ש');
   };
 
   const patch = (requirementId: string, values: Partial<DutyRequirement>) => {
@@ -165,6 +176,7 @@ export default function RequirementsPanel({
               רק מה שמופיע כאן נכנס לשיבוץ.
             </p>
             <div className="flex flex-wrap gap-2">
+              <Button variant="warning" onClick={addGuardRequirement}>＋ הוספת דרישת הגנ״ש</Button>
               <Button variant="danger" onClick={clearMonth} disabled={requirements.length === 0}>
                 נקה חודש
               </Button>

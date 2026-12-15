@@ -37,6 +37,7 @@ import DutiesTab from './components/DutiesTab';
 import ScheduleTab from './components/ScheduleTab';
 import ScheduleSettingsTab from './components/ScheduleSettingsTab';
 import PointsTab from './components/PointsTab';
+import SoldierPointsTab from './components/SoldierPointsTab';
 import MyAreaTab from './components/MyAreaTab';
 import RangesTab from './components/RangesTab';
 import UsersTab from './components/UsersTab';
@@ -104,7 +105,8 @@ const TABS: NavTab[] = [
     roles: ['admin', 'soldier'],
     group: 'main',
   },
-  { id: 'points', labelHe: 'טבלת ניקוד', roles: ['admin'], group: 'main' },
+  { id: 'points', labelHe: 'טבלת ניקוד', roles: ['admin', 'soldier'], group: 'main' },
+  { id: 'pointApproval', labelHe: 'אישור ניקוד', roles: ['admin'], group: 'manage' },
   { id: 'scheduleSettings', labelHe: 'דרישות החודש', roles: ['admin'], group: 'manage' },
   { id: 'constraints', labelHe: 'אילוצים', roles: ['admin'], group: 'manage' },
   { id: 'soldiers', labelHe: 'חיילים', roles: ['admin'], group: 'manage' },
@@ -700,8 +702,9 @@ export default function App() {
         {activeTab === 'myarea' && role === 'soldier' && (
           <MyAreaTab data={data} month={month} onChange={update} notify={notify} />
         )}
-        {activeTab === 'ranges' && role !== 'guest' && <RangesTab role={role} />}
-        {activeTab === 'points' && isAdmin && (
+        {activeTab === 'ranges' && role !== 'guest' && <RangesTab data={data} role={role} onChange={update} notify={notify} />}
+        {activeTab === 'points' && role === 'soldier' && <SoldierPointsTab data={data} soldierId={data.settings.currentSoldierId} />}
+        {activeTab === 'pointApproval' && isAdmin && (
           <PointsTab data={data} month={month} onChange={update} notify={notify} />
         )}
         {activeTab === 'scheduleSettings' && isAdmin && (

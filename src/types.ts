@@ -158,12 +158,32 @@ export interface MonthSchedule {
   assignments: Assignment[];
   generatedAt: string | null;
   committed: boolean;
+  placementApproved?: boolean;
   committedAt: string | null;
   /** Snapshot of points added on commit, so it can be undone exactly. */
   committedPoints: Record<string, number>;
 }
 
 export type UserRole = 'admin' | 'soldier' | 'guest';
+
+/**
+ * מטווח / אימון — one event the admin publishes for the whole unit. It is
+ * information only: it does not take part in the scheduler and does not grant
+ * points.
+ */
+export interface RangeEvent {
+  id: string;
+  /** Free text, e.g. `מטווח חי״ר` or `אימון כושר קרבי`. */
+  nameHe: string;
+  kind: 'range' | 'training';
+  startDate: string; // YYYY-MM-DD
+  /** Last day, inclusive. Equal to `startDate` for a single-day event. */
+  endDate: string;
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  location: string;
+  detailsHe: string;
+}
 
 /**
  * What one soldier owns on the shared server (`soldier_submissions`): his own
@@ -207,5 +227,7 @@ export interface AppData {
   constraints: MonthlyConstraint[];
   requirements: DutyRequirement[];
   schedules: Record<string, MonthSchedule>;
+  /** Unit-wide ranges and training, entered by the admin. */
+  rangeEvents: RangeEvent[];
   settings: Settings;
 }

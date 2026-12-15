@@ -8,6 +8,7 @@ import type {
   MonthlyConstraint,
   PreferenceLevel,
   RequirementMode,
+  RangeEvent,
   Soldier,
   SoldierDocument,
   SoldierRequest,
@@ -265,6 +266,27 @@ function normalizeAssignment(input: Partial<Assignment>, month: string): Assignm
   };
 }
 
+function normalizeRangeEvent(input: Partial<RangeEvent>): RangeEvent | null {
+  const name =
+    typeof input.nameHe === 'string' ? input.nameHe.trim().slice(0, 120) : '';
+  if (!name || !isDate(input.startDate)) return null;
+  const endDate =
+    isDate(input.endDate) && input.endDate >= input.startDate
+      ? input.endDate
+      : input.startDate;
+  return {
+    id: typeof input.id === 'string' && input.id ? input.id : newId('range'),
+    nameHe: name,
+    kind: input.kind === 'training' ? 'training' : 'range',
+    startDate: input.startDate,
+    endDate,
+    startTime: isTime(input.startTime) ? input.startTime : '08:00',
+    endTime: isTime(input.endTime) ? input.endTime : '17:00',
+    location: typeof input.location === 'string' ? input.location.trim().slice(0, 120) : '',
+    detailsHe: typeof input.detailsHe === 'string' ? input.detailsHe.slice(0, 500) : '',
+  };
+}
+
 function normalizeSchedule(input: Partial<MonthSchedule>, month: string): MonthSchedule {
   const assignments = Array.isArray(input.assignments)
     ? input.assignments
@@ -284,6 +306,7 @@ function normalizeSchedule(input: Partial<MonthSchedule>, month: string): MonthS
     assignments,
     generatedAt: typeof input.generatedAt === 'string' ? input.generatedAt : null,
     committed: input.committed === true,
+    placementApproved: input.placementApproved === true,
     committedAt: typeof input.committedAt === 'string' ? input.committedAt : null,
     committedPoints,
   };
@@ -323,6 +346,15 @@ export function normalizeData(input: unknown): AppData {
       if (requirement) requirements.push(requirement);
     }
   }
+
+  const rangeEvents: RangeEvent[] = [];
+  if (Array.isArray(raw.rangeEvents)) {
+    for (const item of raw.rangeEvents as Partial<RangeEvent>[]) {
+      const event = normalizeRangeEvent(item);
+      if (event) rangeEvents.push(event);
+    }
+  }
+  rangeEvents.sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   const schedules: Record<string, MonthSchedule> = {};
   const sourceVersion = typeof raw.version === 'number' ? raw.version : 0;
@@ -389,6 +421,7 @@ export function normalizeData(input: unknown): AppData {
       dutyTypes,
       constraints,
       requirements,
+      rangeEvents,
       schedules,
       settings: {
         pointsBaseline:
@@ -504,6 +537,7 @@ export function stripForSharedState(data: AppData): AppData {
     dutyTypes: data.dutyTypes,
     constraints: [],
     requirements: data.requirements,
+    rangeEvents: data.rangeEvents,
     schedules: data.schedules,
     settings: {
       ...data.settings,

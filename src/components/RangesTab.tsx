@@ -1,44 +1,17 @@
-import type { UserRole } from '../types';
-import { Card } from './ui';
+import { useState } from 'react';
+import type { AppData, RangeEvent, UserRole } from '../types';
+import { newId } from '../lib/utils';
+import { Button, Card, Field, inputClass } from './ui';
 
-interface Props {
-  role: UserRole;
-}
+interface Props { data: AppData; role: UserRole; onChange: (updater: (prev: AppData) => AppData) => void; notify: (message: string) => void; }
+const blank = (): Omit<RangeEvent, 'id'> => ({ nameHe: '', kind: 'range', startDate: '', endDate: '', startTime: '08:00', endTime: '17:00', location: '', detailsHe: '' });
 
-/**
- * Ranges and training (מטווחים ואימונים). A separate screen so a soldier finds
- * it next to the schedule instead of inside his personal area. The data model
- * is not defined yet, so for now it is a fixed empty card for both the soldier
- * and the admin who will fill it later.
- */
-export default function RangesTab({ role }: Props) {
-  const isAdmin = role === 'admin';
-
-  return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-          מטווחים ואימונים
-        </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {isAdmin
-            ? 'כאן ירוכזו המטווחים והאימונים של החיילים לפני תורנויות נשק.'
-            : 'המטווחים והאימונים שלך לפני תורנויות נשק.'}
-        </p>
-      </div>
-
-      <Card>
-        <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center dark:border-slate-700">
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            אין מטווחים או אימונים להצגה
-          </p>
-          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-            {isAdmin
-              ? 'כשהמידע יוזן, הוא יופיע כאן.'
-              : 'המידע יוזן על ידי המנהל ויופיע כאן.'}
-          </p>
-        </div>
-      </Card>
-    </div>
-  );
+export default function RangesTab({ data, role, onChange, notify }: Props) {
+  const [draft, setDraft] = useState(blank()); const admin = role === 'admin';
+  const save = () => { if (!draft.nameHe.trim() || !draft.startDate) return notify('יש למלא שם ותאריך'); const event: RangeEvent = { ...draft, id: newId('range'), nameHe: draft.nameHe.trim(), endDate: draft.endDate || draft.startDate }; if (event.endDate < event.startDate) return notify('תאריך הסיום חייב להיות אחרי ההתחלה'); onChange((prev) => ({ ...prev, rangeEvents: [...prev.rangeEvents, event].sort((a, b) => a.startDate.localeCompare(b.startDate)) })); setDraft(blank()); notify('המידע נוסף בהצלחה'); };
+  const remove = (id: string) => { if (window.confirm('למחוק את האירוע?')) onChange((prev) => ({ ...prev, rangeEvents: prev.rangeEvents.filter((e) => e.id !== id) })); };
+  return <div className="space-y-5"><div><h2 className="text-xl font-bold">מטווחים ואימונים</h2><p className="text-sm text-slate-500">מידע שהמנהל מפרסם לכלל החיילים.</p></div>
+    {admin && <Card><h3 className="mb-3 font-bold">הוספת מטווח או אימון</h3><div className="grid gap-3 sm:grid-cols-2"><Field label="שם"><input className={inputClass} value={draft.nameHe} onChange={(e) => setDraft({ ...draft, nameHe: e.target.value })} /></Field><Field label="סוג"><select className={inputClass} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as RangeEvent['kind'] })}><option value="range">מטווח</option><option value="training">אימון</option></select></Field><Field label="תאריך התחלה"><input type="date" className={inputClass} value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} /></Field><Field label="תאריך סיום"><input type="date" className={inputClass} value={draft.endDate} min={draft.startDate} onChange={(e) => setDraft({ ...draft, endDate: e.target.value })} /></Field><Field label="שעת התחלה"><input type="time" className={inputClass} value={draft.startTime} onChange={(e) => setDraft({ ...draft, startTime: e.target.value })} /></Field><Field label="שעת סיום"><input type="time" className={inputClass} value={draft.endTime} onChange={(e) => setDraft({ ...draft, endTime: e.target.value })} /></Field><Field label="מיקום"><input className={inputClass} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} /></Field><Field label="פרטים" className="sm:col-span-2"><textarea className={inputClass} rows={3} value={draft.detailsHe} onChange={(e) => setDraft({ ...draft, detailsHe: e.target.value })} /></Field></div><Button variant="primary" onClick={save}>הוסף מידע</Button></Card>}
+    {data.rangeEvents.length === 0 ? <Card><p className="py-8 text-center text-sm text-slate-500">אין מטווחים או אימונים להצגה.</p></Card> : data.rangeEvents.map((event) => <Card key={event.id}><div className="flex items-start justify-between gap-3"><div><span className="text-xs font-bold text-indigo-600">{event.kind === 'range' ? 'מטווח' : 'אימון'}</span><h3 className="text-lg font-bold">{event.nameHe}</h3><p className="text-sm text-slate-500">{event.startDate}{event.endDate !== event.startDate ? ` עד ${event.endDate}` : ''} · {event.startTime}–{event.endTime}</p><p className="text-sm">{event.location}</p>{event.detailsHe && <p className="mt-2 whitespace-pre-wrap text-sm">{event.detailsHe}</p>}</div>{admin && <Button variant="danger" onClick={() => remove(event.id)}>מחיקה</Button>}</div></Card>)}
+  </div>;
 }

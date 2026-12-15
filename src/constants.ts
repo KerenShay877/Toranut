@@ -251,6 +251,7 @@ export function createDefaultData(): AppData {
     constraints: [],
     requirements: [],
     schedules: {},
+    rangeEvents: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 }

@@ -1,5 +1,4 @@
 import type { AppData, Assignment, DutyType, Soldier } from '../types';
-import { GUARD_DUTY_ID } from '../constants';
 import { shiftDate } from './dates';
 import { getConstraintDates, isExemptFromDuty } from './rules';
 import { assignmentEnd, buildDutySlots, isGraceForStart, rangesOverlap } from './slots';
@@ -40,9 +39,7 @@ interface SoldierRange {
  *  - soldier preferences
  */
 export function generateAssignments(data: AppData, month: string): Assignment[] {
-  const slots = buildDutySlots(data, month).filter(
-    (slot) => slot.dutyTypeId !== GUARD_DUTY_ID,
-  );
+  const slots = buildDutySlots(data, month);
   const soldiers = data.soldiers.filter((soldier) => soldier.isActive);
   const dutyById = new Map(data.dutyTypes.map((duty) => [duty.id, duty]));
   const rangesBySoldier = new Map<string, SoldierRange[]>();
