@@ -3,7 +3,6 @@ import type { AppData, SoldierAccount, UserRole } from '../types';
 import { adminUsername } from '../lib/auth';
 import { accountForSoldier } from '../services/remoteService';
 import { Badge, Button, Card, Field, inputClass } from './ui';
-import LoginTab from './LoginTab';
 
 interface Props {
   data: AppData;
@@ -11,11 +10,8 @@ interface Props {
   notify: (message: string) => void;
   /** True when the app talks to the shared server. */
   remote: boolean;
-  remoteKeyProblem: 'secret' | null;
   /** Logins that exist on the server, mapped to roster rows. */
   accounts: SoldierAccount[];
-  onSignIn: (username: string, password: string) => Promise<string | null>;
-  onLogout: () => Promise<void>;
   onChangePassword: (currentPassword: string, newPassword: string) => Promise<string | null>;
   onCreateAccount: (soldierId: string, personalNumber: string) => Promise<string | null>;
   /** Creates a login for every active soldier that has none yet. */
@@ -54,10 +50,7 @@ export default function UsersTab({
   onChange,
   notify,
   remote,
-  remoteKeyProblem,
   accounts,
-  onSignIn,
-  onLogout,
   onChangePassword,
   onCreateAccount,
   onCreateAllAccounts,
@@ -141,21 +134,16 @@ export default function UsersTab({
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-          {isAdmin ? 'משתמשים והרשאות' : role === 'soldier' ? 'החשבון שלי' : 'כניסה למערכת'}
+          {isAdmin ? 'משתמשים והרשאות' : 'החשבון שלי'}
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {isAdmin
             ? 'הניהול נעשה בחשבון מנהל. כל חייל מתחבר עם המספר האישי שלו ומעדכן אילוצים, פטורים והעדפות.'
-            : role === 'soldier'
-              ? 'כאן אפשר להחליף סיסמה, לראות את ההרשאות שלך ולנתק את החשבון.'
-              : 'התחברו עם המספר האישי והסיסמה שקיבלתם.'}
+            : 'כאן אפשר להחליף סיסמה ולראות את ההרשאות שלך.'}
         </p>
       </div>
 
-      {role === 'guest' ? (
-        <LoginTab onSignIn={onSignIn} remoteKeyProblem={remoteKeyProblem} />
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
@@ -180,11 +168,6 @@ export default function UsersTab({
                     {adminUsername(data.settings)}
                   </span>
                 </div>
-                <div className="mt-3">
-                  <Button variant="danger" onClick={() => void onLogout()}>
-                    יציאה ממצב מנהל
-                  </Button>
-                </div>
               </>
             ) : (
               <>
@@ -202,11 +185,6 @@ export default function UsersTab({
                     </dd>
                   </div>
                 </dl>
-                <div className="mt-3">
-                  <Button variant="danger" onClick={() => void onLogout()}>
-                    יציאה
-                  </Button>
-                </div>
               </>
             )}
           </Card>
@@ -264,7 +242,6 @@ export default function UsersTab({
             </form>
           </Card>
         </div>
-      )}
 
       {isAdmin && (
         <Card>

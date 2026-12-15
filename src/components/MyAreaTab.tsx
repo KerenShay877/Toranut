@@ -37,7 +37,6 @@ interface Props {
   month: string;
   onChange: (updater: (prev: AppData) => AppData) => void;
   notify: (message: string) => void;
-  onLogout: () => void;
 }
 
 /** Free text + documents for one request (exemptions or ת"ש). */
@@ -236,7 +235,7 @@ function ConstraintReasonEditor({
   );
 }
 
-export default function MyAreaTab({ data, month, onChange, notify, onLogout }: Props) {
+export default function MyAreaTab({ data, month, onChange, notify }: Props) {
   const soldier =
     data.soldiers.find((item) => item.id === data.settings.currentSoldierId) ?? null;
 
@@ -373,18 +372,13 @@ export default function MyAreaTab({ data, month, onChange, notify, onLogout }: P
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-            האזור שלי — {soldier.fullName}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            כאן ממלאים אילוצים, בקשות לפטורים ולת״ש והעדפות. השיבוץ האוטומטי מתחשב בהם.
-          </p>
-        </div>
-        <Button variant="ghost" onClick={onLogout}>
-          יציאה
-        </Button>
+      <div>
+        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
+          האזור שלי — {soldier.fullName}
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          כאן ממלאים אילוצים, בקשות לפטורים ולת״ש והעדפות. השיבוץ האוטומטי מתחשב בהם.
+        </p>
       </div>
 
       {isInGrace(soldier, today) && soldier.graceUntil && (
@@ -501,23 +495,6 @@ export default function MyAreaTab({ data, month, onChange, notify, onLogout }: P
             ))}
           </div>
         )}
-      </Card>
-
-      <Card>
-        <h3 className="mb-1 text-base font-bold text-slate-800 dark:text-slate-100">
-          מטווחים ואימונים
-        </h3>
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          כאן יופיעו המטווחים והאימונים שלך לפני תורנויות נשק.
-        </p>
-        <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center dark:border-slate-700">
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-            אין מטווחים או אימונים להצגה
-          </p>
-          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-            המידע יוזן על ידי המנהל ויופיע כאן.
-          </p>
-        </div>
       </Card>
 
       <Card>

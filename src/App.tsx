@@ -38,7 +38,9 @@ import ScheduleTab from './components/ScheduleTab';
 import ScheduleSettingsTab from './components/ScheduleSettingsTab';
 import PointsTab from './components/PointsTab';
 import MyAreaTab from './components/MyAreaTab';
+import RangesTab from './components/RangesTab';
 import UsersTab from './components/UsersTab';
+import LoginTab from './components/LoginTab';
 import MonthPicker from './components/MonthPicker';
 import NavTabs from './components/NavTabs';
 import type { NavTab } from './components/NavTabs';
@@ -96,16 +98,29 @@ function DotsIcon() {
 const TABS: NavTab[] = [
   { id: 'schedule', labelHe: 'לוח שיבוצים', roles: ['admin', 'soldier', 'guest'], group: 'main' },
   { id: 'myarea', labelHe: 'האזור שלי', roles: ['soldier'], group: 'main' },
+  {
+    id: 'ranges',
+    labelHe: 'מטווחים ואימונים',
+    roles: ['admin', 'soldier'],
+    group: 'main',
+  },
   { id: 'points', labelHe: 'טבלת ניקוד', roles: ['admin'], group: 'main' },
   { id: 'scheduleSettings', labelHe: 'דרישות החודש', roles: ['admin'], group: 'manage' },
   { id: 'constraints', labelHe: 'אילוצים', roles: ['admin'], group: 'manage' },
   { id: 'soldiers', labelHe: 'חיילים', roles: ['admin'], group: 'manage' },
   { id: 'newSoldiers', labelHe: 'חיילים חדשים', roles: ['admin'], group: 'manage' },
   { id: 'duties', labelHe: 'תורנויות', roles: ['admin'], group: 'manage' },
-  { id: 'users', labelHe: 'כניסה', roles: ['admin', 'soldier', 'guest'], group: 'account' },
+  { id: 'users', labelHe: 'משתמשים', roles: ['admin'], group: 'manage' },
+  { id: 'account', labelHe: 'החשבון שלי', roles: ['soldier'], group: 'account' },
 ];
 
 type TabId = string;
+
+/**
+ * The sign-in screen. It is not a tab in the row: the single session button at
+ * the end of the navigation opens it when nobody is signed in.
+ */
+const LOGIN_TAB = 'login';
 
 type Theme = 'dark' | 'light';
 
@@ -251,7 +266,7 @@ export default function App() {
         if (!session) {
           sessionRef.current = null;
           setData(createDefaultData());
-          setTab('users');
+          setTab(LOGIN_TAB);
           return;
         }
 
@@ -353,7 +368,7 @@ export default function App() {
       sessionRef.current = null;
       setData(createDefaultData());
       setAccounts([]);
-      setTab('users');
+      setTab(LOGIN_TAB);
       setToast('התנתקת');
       return;
     }
@@ -361,7 +376,7 @@ export default function App() {
       ...prev,
       settings: { ...prev.settings, currentRole: 'guest', currentSoldierId: null },
     }));
-    setTab('users');
+    setTab(LOGIN_TAB);
     setToast('התנתקת');
   };
 
@@ -500,7 +515,12 @@ export default function App() {
   const isAdmin = role === 'admin';
 
   const visibleTabs = TABS.filter((item) => item.roles.includes(role));
-  const activeTab: TabId = visibleTabs.some((item) => item.id === tab) ? tab : 'schedule';
+  const activeTab: TabId =
+    tab === LOGIN_TAB && role === 'guest'
+      ? LOGIN_TAB
+      : visibleTabs.some((item) => item.id === tab)
+        ? tab
+        : 'schedule';
 
   const today = todayKey();
   const graceCount = data.soldiers.filter(
@@ -648,6 +668,14 @@ export default function App() {
           active={activeTab}
           onSelect={setTab}
           badgeFor={badgeFor}
+          session={{
+            labelHe: role === 'guest' ? 'כניסה' : 'יציאה',
+            tone: role === 'guest' ? 'enter' : 'leave',
+            onSelect: () => {
+              if (role === 'guest') setTab(LOGIN_TAB);
+              else void logout();
+            },
+          }}
         />
       </header>
 
@@ -670,8 +698,9 @@ export default function App() {
           />
         )}
         {activeTab === 'myarea' && role === 'soldier' && (
-          <MyAreaTab data={data} month={month} onChange={update} notify={notify} onLogout={logout} />
+          <MyAreaTab data={data} month={month} onChange={update} notify={notify} />
         )}
+        {activeTab === 'ranges' && role !== 'guest' && <RangesTab role={role} />}
         {activeTab === 'points' && isAdmin && (
           <PointsTab data={data} month={month} onChange={update} notify={notify} />
         )}
@@ -701,22 +730,36 @@ export default function App() {
         {activeTab === 'duties' && isAdmin && (
           <DutiesTab data={data} onChange={update} notify={notify} />
         )}
-        {activeTab === 'users' && (
+        {activeTab === 'users' && isAdmin && (
           <UsersTab
             data={data}
             onChange={update}
             notify={notify}
             remote={isRemoteEnabled}
-            remoteKeyProblem={remoteKeyProblem}
             accounts={accounts}
-            onSignIn={signIn}
-            onLogout={logout}
             onChangePassword={changePassword}
             onCreateAccount={createAccount}
             onCreateAllAccounts={createAllAccounts}
             onResetAccount={resetAccount}
             onDeleteAccount={removeAccount}
           />
+        )}
+        {activeTab === 'account' && role === 'soldier' && (
+          <UsersTab
+            data={data}
+            onChange={update}
+            notify={notify}
+            remote={isRemoteEnabled}
+            accounts={accounts}
+            onChangePassword={changePassword}
+            onCreateAccount={createAccount}
+            onCreateAllAccounts={createAllAccounts}
+            onResetAccount={resetAccount}
+            onDeleteAccount={removeAccount}
+          />
+        )}
+        {activeTab === LOGIN_TAB && role === 'guest' && (
+          <LoginTab onSignIn={signIn} remoteKeyProblem={remoteKeyProblem} />
         )}
       </main>
 
