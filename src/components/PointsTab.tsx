@@ -30,38 +30,12 @@ export default function PointsTab({ data }: Props) {
     [data.soldiers],
   );
 
-  const totalPoints = rows.reduce((sum, row) => sum + row.points, 0);
-  const top = rows.find((row) => row.points > 0) ?? null;
   const myId =
     data.settings.currentRole === 'soldier' ? data.settings.currentSoldierId : null;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">טבלת ניקוד</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          הניקוד המצטבר של כל חייל בכל הזמנים.
-        </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-white dark:border-indigo-400/30 dark:from-indigo-500/10 dark:to-slate-900/70">
-          <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
-            ניקוד מצטבר
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-indigo-900 dark:text-indigo-100">
-            {formatPoints(totalPoints)}
-          </p>
-        </Card>
-        <Card className="border-slate-200 bg-gradient-to-br from-slate-50 to-white dark:border-slate-700 dark:from-slate-800/60 dark:to-slate-900/70">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            הכי הרבה ניקוד
-          </p>
-          <p className="mt-1 truncate text-lg font-extrabold text-slate-800 dark:text-slate-100">
-            {top ? `${top.soldier.fullName} · ${formatPoints(top.points)}` : '—'}
-          </p>
-        </Card>
-      </div>
+      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">טבלת ניקוד</h2>
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
