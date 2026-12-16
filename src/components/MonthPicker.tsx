@@ -6,7 +6,7 @@ interface Props {
 }
 
 const selectClass =
-  'h-8 cursor-pointer rounded-lg border-0 bg-transparent px-1 text-xs font-semibold text-slate-800 outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-300 sm:px-2 sm:text-sm dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:ring-indigo-500/40';
+  'h-8 cursor-pointer appearance-none rounded-lg border-0 bg-transparent px-1.5 text-center text-xs font-semibold text-slate-800 outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-300 sm:px-2 sm:text-sm dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:ring-indigo-500/40';
 
 const arrowClass =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500 sm:h-8 sm:w-8 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:disabled:hover:text-slate-400';
