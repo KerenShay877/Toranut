@@ -171,19 +171,16 @@ export default function RequirementsPanel({
 
       {open && (
         <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              רק מה שמופיע כאן נכנס לשיבוץ.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="warning" onClick={addGuardRequirement}>＋ הוספת דרישת הגנ״ש</Button>
-              <Button variant="danger" onClick={clearMonth} disabled={requirements.length === 0}>
-                נקה חודש
-              </Button>
-              <Button variant="primary" onClick={addRequirement}>
-                ＋ הוספת דרישה
-              </Button>
-            </div>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <Button variant="primary" onClick={addRequirement}>
+              ＋ הוספת דרישה
+            </Button>
+            <Button variant="warning" onClick={addGuardRequirement}>
+              ＋ הוספת דרישת הגנ״ש
+            </Button>
+            <Button variant="danger" onClick={clearMonth} disabled={requirements.length === 0}>
+              נקה חודש
+            </Button>
           </div>
 
           {requirements.length === 0 ? (

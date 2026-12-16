@@ -1,12 +1,6 @@
 import { useState } from 'react';
-import type {
-  AppData,
-  ExemptionTag,
-  PreferenceLevel,
-  Soldier,
-  SoldierRequest,
-} from '../types';
-import { DUTY_COLORS, EXEMPTIONS, GUARD_DUTY_ID, defaultGraceUntil } from '../constants';
+import type { AppData, ExemptionTag, Soldier, SoldierRequest } from '../types';
+import { EXEMPTIONS, defaultGraceUntil } from '../constants';
 import { formatHebrewDate } from '../lib/dates';
 import { documentSizeLabel, openDocument } from '../lib/documents';
 import { isInGrace } from '../lib/slots';
@@ -26,12 +20,12 @@ function RequestSummary({ title, request }: { title: string; request: SoldierReq
         </span>
         {request.updatedAt && (
           <span className="text-[11px] text-slate-400 dark:text-slate-500">
-            נשלח {formatHebrewDate(request.updatedAt.slice(0, 10))}
+            עודכן {formatHebrewDate(request.updatedAt.slice(0, 10))}
           </span>
         )}
       </div>
       {!hasText && !hasDocuments ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">החייל לא שלח בקשה.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">החייל לא עדכן פרטים.</p>
       ) : (
         <>
           {hasText && (
@@ -80,7 +74,6 @@ export default function SoldierModal({
   const [editing, setEditing] = useState<Soldier>({
     ...soldier,
     exemptions: [...soldier.exemptions],
-    preferences: { ...soldier.preferences },
   });
   const [error, setError] = useState('');
 
@@ -120,7 +113,7 @@ export default function SoldierModal({
   return (
     <Modal
       title={isNew ? 'הוספת חייל' : `עריכת ${soldier.fullName || 'חייל'}`}
-      subtitle="פטורים, העדפות, תקופת חסד וחשבון כניסה"
+      subtitle="פטורים, תקופת חסד וחשבון כניסה"
       onClose={onClose}
       wide
       footer={
@@ -256,11 +249,11 @@ export default function SoldierModal({
 
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-400/30 dark:bg-indigo-500/10">
           <span className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">
-            בקשות מהחייל
+            מידע מהחייל
           </span>
           <div className="space-y-2">
-            <RequestSummary title="בקשת פטורים" request={editing.exemptionRequest} />
-            <RequestSummary title='בקשת ת"ש' request={editing.serviceRequest} />
+            <RequestSummary title="פטורים שדווחו" request={editing.exemptionRequest} />
+            <RequestSummary title='תנאי שירות (ת"ש) שדווחו' request={editing.serviceRequest} />
           </div>
         </div>
 
@@ -269,7 +262,7 @@ export default function SoldierModal({
             פטורים שנקבעו
           </span>
           <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
-            החייל מבקש פטורים באזור האישי; כאן קובעים מה מאושר בפועל. חייל עם פטור לא
+            החייל מעדכן פטורים באזור האישי; כאן קובעים מה מאושר בפועל. חייל עם פטור לא
             ישובץ לתורנות שדורשת אותו.
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -313,7 +306,7 @@ export default function SoldierModal({
         <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
           <Field
             label='תנאי שירות (ת"ש) שנקבעו'
-            hint="החייל רואה את הטקסט הזה באזור האישי. הבקשה עצמה מופיעה למעלה."
+            hint="החייל רואה את הטקסט הזה באזור האישי. מה שהחייל עדכן מופיע למעלה."
           >
             <textarea
               rows={3}
@@ -325,73 +318,6 @@ export default function SoldierModal({
               placeholder='לדוגמה: פטור מש"מ, הקלות בשמירות'
             />
           </Field>
-        </div>
-
-        <div>
-          <span className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-            העדפות תורנויות
-          </span>
-          <div className="space-y-2">
-            {data.dutyTypes
-              .filter((duty) => duty.id !== GUARD_DUTY_ID)
-              .map((duty) => {
-                const level = editing.preferences[duty.id];
-              const setLevel = (next: PreferenceLevel | null) => {
-                const preferences = { ...editing.preferences };
-                if (next) preferences[duty.id] = next;
-                else delete preferences[duty.id];
-                setEditing({ ...editing, preferences });
-              };
-              return (
-                <div
-                  key={duty.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700"
-                >
-                  <span className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                    <span
-                      className={`inline-block h-2.5 w-2.5 rounded-full ${DUTY_COLORS[duty.color].dot}`}
-                    />
-                    {duty.nameHe}
-                  </span>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setLevel(level === 'prefer' ? null : 'prefer')}
-                      className={`rounded-lg border px-2 py-1 text-xs transition ${
-                        level === 'prefer'
-                          ? 'border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200'
-                          : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      👍 מעדיף
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLevel(null)}
-                      className={`rounded-lg border px-2 py-1 text-xs transition ${
-                        !level
-                          ? 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
-                          : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      רגיל
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLevel(level === 'avoid' ? null : 'avoid')}
-                      className={`rounded-lg border px-2 py-1 text-xs transition ${
-                        level === 'avoid'
-                          ? 'border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200'
-                          : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      👎 מעדיף להימנע
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
 
         <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">

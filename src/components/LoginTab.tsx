@@ -101,10 +101,6 @@ export default function LoginTab({ onSignIn, remoteKeyProblem }: Props) {
           >
             {busy ? 'מתחבר…' : 'כניסה'}
           </Button>
-
-          <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-            חשבונות נוצרים בידי המנהל. אם עוד אין לך סיסמה, פנה אליו.
-          </p>
         </form>
       </Card>
     </div>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { AppData, Assignment, DutyType, MonthSchedule, Soldier } from '../types';
-import { DUTY_COLORS, GUARD_DUTY_ID } from '../constants';
+import { DUTY_COLORS } from '../constants';
 import {
   eachDate,
   formatDateRange,
@@ -30,7 +30,7 @@ interface Props {
   month: string;
   onChange: (updater: (prev: AppData) => AppData) => void;
   notify: (message: string) => void;
-  /** Admin can generate, edit, swap, commit and clear. Guests only read the board. */
+  /** Admin can generate, edit, swap and clear. Guests only read the board. */
   canEdit: boolean;
   /** Admins and soldiers may open a duty card; the guest board is read-only. */
   canOpenCard: boolean;
@@ -54,14 +54,7 @@ export default function ScheduleTab({
   const dates = useMemo(() => getMonthDates(month), [month]);
   const today = todayKey();
 
-  const plannedSlots = useMemo(
-    () =>
-      buildDutySlots(data, month).filter((slot) => slot.dutyTypeId !== GUARD_DUTY_ID).length,
-    [data, month],
-  );
-  const requirementCount = data.requirements.filter(
-    (requirement) => requirement.month === month,
-  ).length;
+  const plannedSlots = useMemo(() => buildDutySlots(data, month).length, [data, month]);
 
   const dutyTypes = data.dutyTypes.filter(
     (duty) =>
@@ -108,17 +101,12 @@ export default function ScheduleTab({
 
   const monthPoints = useMemo(() => getMonthPoints(schedule, data), [schedule, data]);
 
-  const regularSlotCount =
-    schedule?.assignments.filter((assignment) => assignment.dutyTypeId !== GUARD_DUTY_ID)
-      .length ?? 0;
   const assignedSlots =
     schedule?.assignments.filter((assignment) => assignment.soldierId).length ?? 0;
   const graceAssignments =
     schedule?.assignments.filter(
       (assignment) => assignment.soldierId && assignment.note === GRACE_ASSIGNMENT_NOTE,
     ).length ?? 0;
-  const requirementsChanged =
-    Boolean(schedule) && plannedSlots !== regularSlotCount && plannedSlots > 0;
 
   const cells = useMemo(() => {
     if (dates.length === 0) return [] as (string | null)[];
@@ -151,8 +139,8 @@ export default function ScheduleTab({
       notify('אין דרישות תורנות לחודש זה — הוסף אותן ב״דרישות החודש״');
       return;
     }
-    if (schedule?.committed || schedule?.placementApproved) {
-      notify('השיבוץ כבר אושר — יש לבטל את האישור במסך הניהול לפני שיבוץ מחדש');
+    if (schedule?.committed) {
+      notify('החודש כבר אושר — יש לבטל את האישור במסך אישור ניקוד לפני שיבוץ מחדש');
       return;
     }
     if (
@@ -196,7 +184,7 @@ export default function ScheduleTab({
 
   const clearSchedule = () => {
     if (!schedule) return;
-    if (schedule.committed || schedule.placementApproved) {
+    if (schedule.committed) {
       notify('יש לבטל את אישור הניקוד לפני מחיקת השיבוץ');
       return;
     }
@@ -208,37 +196,6 @@ export default function ScheduleTab({
     });
     setCardId(null);
     notify('השיבוץ נמחק');
-  };
-
-  const commit = () => {
-    if (!schedule || schedule.committed || schedule.placementApproved) return;
-    const missing = schedule.assignments.filter(
-      (assignment) => !assignment.soldierId,
-    ).length;
-    if (
-      missing > 0 &&
-      !window.confirm(
-        `קיימות ${missing} משבצות שלא אוישו והן אינן מוצגות בלוח. לאשר את השיבוץ בכל זאת?`,
-      )
-    ) {
-      return;
-    }
-
-    onChange((prev) => ({ ...prev, schedules: { ...prev.schedules, [month]: { ...prev.schedules[month]!, placementApproved: true } } }));
-    notify('השיבוץ אושר');
-  };
-
-  const uncommit = () => {
-    if (!schedule || (!schedule.committed && !schedule.placementApproved)) return;
-    if (
-      !window.confirm(
-        'לבטל את אישור השיבוץ? עדכון הניקוד מתבצע בנפרד.',
-      )
-    ) {
-      return;
-    }
-    onChange((prev) => ({ ...prev, schedules: { ...prev.schedules, [month]: { ...prev.schedules[month]!, placementApproved: false } } }));
-    notify('אישור השיבוץ בוטל');
   };
 
   const assignSoldier = (assignmentId: string, soldierId: string | null) => {
@@ -323,14 +280,10 @@ export default function ScheduleTab({
               {formatHebrewMonth(month)}
             </h2>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {schedule?.committed && <Badge tone="success">הניקוד אושר</Badge>}
+              {schedule?.committed && <Badge tone="success">החודש אושר</Badge>}
               {graceAssignments > 0 && (
                 <Badge tone="indigo">{graceAssignments} שיבוצים לחיילים חדשים</Badge>
               )}
-              {requirementsChanged && (
-                <Badge tone="soft">הדרישות עודכנו — צריך לשבץ מחדש</Badge>
-              )}
-              {!schedule && <Badge tone="info">טרם נוצר שיבוץ לחודש זה</Badge>}
             </div>
           </div>
 
@@ -347,12 +300,6 @@ export default function ScheduleTab({
             </div>
           )}
         </div>
-
-        {canEdit && requirementCount === 0 && (
-          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
-            לא הוזנו דרישות תורנות לחודש זה.
-          </p>
-        )}
       </section>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
@@ -362,21 +309,8 @@ export default function ScheduleTab({
               {assignedSlots} שיבוצים בחודש
             </span>
 
-            {canEdit && (
+            {canEdit && !schedule.committed && (
               <div className="flex flex-wrap items-center gap-1.5">
-                {schedule.committed || schedule.placementApproved ? (
-                  <Button variant="danger" onClick={uncommit} className="text-xs sm:text-sm">
-                    בטל אישור שיבוץ
-                  </Button>
-                ) : (
-                  <Button
-                    variant="success"
-                    onClick={commit}
-                    className="text-xs font-semibold sm:text-sm"
-                  >
-                    אשר שיבוץ
-                  </Button>
-                )}
                 <Button variant="ghost" onClick={clearSchedule} className="text-xs sm:text-sm">
                   מחיקת השיבוץ
                 </Button>
@@ -863,7 +797,7 @@ function DutyCardModal({
           </>
         ) : (
           <>
-            {canEdit && !schedule.committed && !schedule.placementApproved && (
+            {canEdit && !schedule.committed && (
               <>
                 <Button variant="primary" onClick={() => setPicking(true)}>
                   {soldier ? '🔄 החלפת חייל' : '＋ שיבוץ חייל'}
@@ -1131,7 +1065,7 @@ function DutyCardModal({
             <div className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm leading-6 text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-200">
               {duty.detailsHe.trim() || 'לא הוזנו פרטי תורנות עדיין.'}
             </div>
-            {canEdit && !schedule.committed && !schedule.placementApproved && (
+            {canEdit && !schedule.committed && (
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                 אפשר לערוך את הכרטיס ישירות בכפתור עריכת הכרטיס.
               </p>
@@ -1144,7 +1078,7 @@ function DutyCardModal({
             </p>
           )}
 
-          {(schedule.committed || schedule.placementApproved) && (
+          {schedule.committed && (
             <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               החודש אושר — לא ניתן להחליף חייל.
             </p>

@@ -91,6 +91,37 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Version that introduced the monthly requirement model. */
 const REQUIREMENTS_MODEL_VERSION = 3;
 
+/** Version in which every soldier's balance restarted from zero. */
+const POINTS_LEDGER_VERSION = 7;
+
+/**
+ * One-time reset of the points ledger: old balances and month approvals are
+ * cleared so the admin can approve every month again from the new approval
+ * screen.
+ */
+function resetPointsLedger(data: AppData, version: number): AppData {
+  if (!(version > 0 && version < POINTS_LEDGER_VERSION)) return data;
+  return {
+    ...data,
+    soldiers: data.soldiers.map((soldier) => ({
+      ...soldier,
+      points: data.settings.pointsBaseline,
+    })),
+    schedules: Object.fromEntries(
+      Object.entries(data.schedules).map(([month, schedule]) => [
+        month,
+        {
+          ...schedule,
+          committed: false,
+          placementApproved: false,
+          committedAt: null,
+          committedPoints: {},
+        },
+      ]),
+    ) as AppData['schedules'],
+  };
+}
+
 const isDate = (value: unknown): value is string =>
   typeof value === 'string' && DATE_RE.test(value);
 
@@ -414,35 +445,38 @@ export function normalizeData(input: unknown): AppData {
       ? rawSettings.adminPassword
       : '';
 
-  return migrateLegacyHours(
-    {
-      version: DATA_VERSION,
-      soldiers: soldiersWithAccounts,
-      dutyTypes,
-      constraints,
-      requirements,
-      rangeEvents,
-      schedules,
-      settings: {
-        pointsBaseline:
-          typeof rawSettings.pointsBaseline === 'number' &&
-          Number.isFinite(rawSettings.pointsBaseline)
-            ? rawSettings.pointsBaseline
-            : DEFAULT_SETTINGS.pointsBaseline,
-        enforceNoConsecutiveDays:
-          typeof rawSettings.enforceNoConsecutiveDays === 'boolean'
-            ? rawSettings.enforceNoConsecutiveDays
-            : DEFAULT_SETTINGS.enforceNoConsecutiveDays,
-        adminPersonalNumber: adminDigits,
-        adminPassword,
-        currentRole: currentSoldierId
-          ? 'soldier'
-          : requestedRole === 'admin' && (isRemoteEnabled || adminPassword)
-            ? 'admin'
-            : 'guest',
-        currentSoldierId,
+  return resetPointsLedger(
+    migrateLegacyHours(
+      {
+        version: DATA_VERSION,
+        soldiers: soldiersWithAccounts,
+        dutyTypes,
+        constraints,
+        requirements,
+        rangeEvents,
+        schedules,
+        settings: {
+          pointsBaseline:
+            typeof rawSettings.pointsBaseline === 'number' &&
+            Number.isFinite(rawSettings.pointsBaseline)
+              ? rawSettings.pointsBaseline
+              : DEFAULT_SETTINGS.pointsBaseline,
+          enforceNoConsecutiveDays:
+            typeof rawSettings.enforceNoConsecutiveDays === 'boolean'
+              ? rawSettings.enforceNoConsecutiveDays
+              : DEFAULT_SETTINGS.enforceNoConsecutiveDays,
+          adminPersonalNumber: adminDigits,
+          adminPassword,
+          currentRole: currentSoldierId
+            ? 'soldier'
+            : requestedRole === 'admin' && (isRemoteEnabled || adminPassword)
+              ? 'admin'
+              : 'guest',
+          currentSoldierId,
+        },
       },
-    },
+      sourceVersion,
+    ),
     sourceVersion,
   );
 }

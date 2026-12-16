@@ -37,7 +37,7 @@ import DutiesTab from './components/DutiesTab';
 import ScheduleTab from './components/ScheduleTab';
 import ScheduleSettingsTab from './components/ScheduleSettingsTab';
 import PointsTab from './components/PointsTab';
-import SoldierPointsTab from './components/SoldierPointsTab';
+import PointsApprovalTab from './components/PointsApprovalTab';
 import MyAreaTab from './components/MyAreaTab';
 import RangesTab from './components/RangesTab';
 import UsersTab from './components/UsersTab';
@@ -47,7 +47,7 @@ import NavTabs from './components/NavTabs';
 import type { NavTab } from './components/NavTabs';
 import { IconButton, Menu } from './components/ui';
 import type { MenuItem } from './components/ui';
-import { buildWhatsappText, exportScheduleExcel } from './services/exportService';
+import { buildWhatsappText } from './services/exportService';
 
 const svgProps = {
   viewBox: '0 0 24 24',
@@ -105,7 +105,7 @@ const TABS: NavTab[] = [
     roles: ['admin', 'soldier'],
     group: 'main',
   },
-  { id: 'points', labelHe: 'טבלת ניקוד', roles: ['admin', 'soldier'], group: 'main' },
+  { id: 'points', labelHe: 'טבלת ניקוד', roles: ['admin', 'soldier', 'guest'], group: 'main' },
   { id: 'pointApproval', labelHe: 'אישור ניקוד', roles: ['admin'], group: 'manage' },
   { id: 'scheduleSettings', labelHe: 'דרישות החודש', roles: ['admin'], group: 'manage' },
   { id: 'constraints', labelHe: 'אילוצים', roles: ['admin'], group: 'manage' },
@@ -557,12 +557,6 @@ export default function App() {
     return null;
   };
 
-  const exportExcel = () => {
-    if (exportScheduleExcel(data, month)) {
-      notify('קובץ האקסל הורד');
-    }
-  };
-
   const copySummary = async () => {
     const text = buildWhatsappText(data, month);
     if (!text) {
@@ -573,7 +567,7 @@ export default function App() {
       await navigator.clipboard.writeText(text);
       notify('סיכום השיבוץ הועתק ללוח');
     } catch {
-      notify('לא ניתן להעתיק אוטומטית — נסה לייצא לאקסל');
+      notify('לא ניתן להעתיק אוטומטית — נסה שוב');
     }
   };
 
@@ -584,7 +578,6 @@ export default function App() {
       onSelect: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
       mobileOnly: true,
     },
-    { label: 'ייצוא לאקסל', hint: 'קובץ שיבוץ של החודש', onSelect: exportExcel },
     { label: 'העתקת סיכום', hint: 'להודעה ב־WhatsApp', onSelect: () => void copySummary() },
   ];
   if (isAdmin) {
@@ -702,10 +695,18 @@ export default function App() {
         {activeTab === 'myarea' && role === 'soldier' && (
           <MyAreaTab data={data} month={month} onChange={update} notify={notify} />
         )}
-        {activeTab === 'ranges' && role !== 'guest' && <RangesTab data={data} role={role} onChange={update} notify={notify} />}
-        {activeTab === 'points' && role === 'soldier' && <SoldierPointsTab data={data} soldierId={data.settings.currentSoldierId} />}
+        {activeTab === 'ranges' && role !== 'guest' && (
+          <RangesTab
+            data={data}
+            month={month}
+            canEdit={isAdmin}
+            onChange={update}
+            notify={notify}
+          />
+        )}
+        {activeTab === 'points' && <PointsTab data={data} />}
         {activeTab === 'pointApproval' && isAdmin && (
-          <PointsTab data={data} month={month} onChange={update} notify={notify} />
+          <PointsApprovalTab data={data} month={month} onChange={update} notify={notify} />
         )}
         {activeTab === 'scheduleSettings' && isAdmin && (
           <ScheduleSettingsTab

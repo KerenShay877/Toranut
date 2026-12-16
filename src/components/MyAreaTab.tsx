@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  AppData,
-  PreferenceLevel,
-  Soldier,
-  SoldierDocument,
-  SoldierRequest,
-} from '../types';
-import { DUTY_COLORS, EXEMPTIONS, GUARD_DUTY_ID } from '../constants';
+import type { AppData, SoldierDocument, SoldierRequest } from '../types';
+import { DUTY_COLORS, EXEMPTIONS } from '../constants';
 import {
   daysBetween,
   formatHebrewDate,
@@ -65,7 +59,7 @@ function RequestEditor({
 
   const saveText = () => {
     onUpdate({ text: text.trim(), updatedAt: new Date().toISOString() });
-    notify('הבקשה נשמרה — המנהל יראה אותה');
+    notify('הפרטים נשמרו — המנהל יראה אותם');
   };
 
   const addFiles = async (files: File[]) => {
@@ -87,7 +81,7 @@ function RequestEditor({
         documents: [...request.documents, ...added],
         updatedAt: new Date().toISOString(),
       });
-      notify(added.length === 1 ? 'הקובץ צורף לבקשה' : `${added.length} קבצים צורפו לבקשה`);
+      notify(added.length === 1 ? 'הקובץ צורף' : `${added.length} קבצים צורפו`);
     } catch (error) {
       notify(error instanceof Error ? error.message : 'לא ניתן לצרף את הקובץ');
     } finally {
@@ -120,7 +114,7 @@ function RequestEditor({
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button variant={dirty ? 'primary' : 'secondary'} onClick={saveText} disabled={!dirty}>
-          שמירת הבקשה
+          שמירת הפרטים
         </Button>
         <Button
           onClick={() => fileInput.current?.click()}
@@ -280,15 +274,6 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
     );
   }
 
-  const updateSoldier = (patch: Partial<Soldier>) => {
-    onChange((prev) => ({
-      ...prev,
-      soldiers: prev.soldiers.map((item) =>
-        item.id === soldier.id ? { ...item, ...patch } : item,
-      ),
-    }));
-  };
-
   const updateRequest = (
     key: 'exemptionRequest' | 'serviceRequest',
     patch: Partial<SoldierRequest>,
@@ -344,17 +329,6 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
     );
   };
 
-  const setPreference = (dutyTypeId: string, level: PreferenceLevel | null) => {
-    const preferences = { ...soldier.preferences };
-    if (level) preferences[dutyTypeId] = level;
-    else delete preferences[dutyTypeId];
-    updateSoldier({ preferences });
-  };
-
-  const editableDuties = data.dutyTypes.filter(
-    (duty) => duty.isActive && duty.id !== GUARD_DUTY_ID,
-  );
-
   const approvedExemptions = EXEMPTIONS.filter((exemption) =>
     soldier.exemptions.includes(exemption.id),
   );
@@ -376,9 +350,6 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
         <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
           האזור שלי — {soldier.fullName}
         </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          כאן ממלאים אילוצים, בקשות לפטורים ולת״ש והעדפות. השיבוץ האוטומטי מתחשב בהם.
-        </p>
       </div>
 
       {isInGrace(soldier, today) && soldier.graceUntil && (
@@ -499,15 +470,15 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
 
       <Card>
         <h3 className="mb-1 text-base font-bold text-slate-800 dark:text-slate-100">
-          בקשת פטורים
+          פטורים
         </h3>
         <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          כתוב מה אתה מבקש וצרף מסמכים. המנהל בודק את הבקשה וקובע אילו פטורים מאושרים.
+          הפטורים הקיימים אצלך. כתוב אותם וצרף מסמכים — המנהל מעיין וקובע אותם.
         </p>
 
         <RequestEditor
-          title="מה אתה מבקש?"
-          description="פרט את הפטור המבוקש ואת הסיבה. אפשר לצרף אישור רפואי או מסמך אחר."
+          title="הפטורים שלי"
+          description="פרט את הפטור ואת הסיבה. אפשר לצרף אישור רפואי או מסמך אחר."
           placeholder='לדוגמה: פטור מהגנ"ש בגלל בעיית ברך, אישור רופא מצורף'
           request={soldier.exemptionRequest}
           onUpdate={(patch) => updateRequest('exemptionRequest', patch)}
@@ -539,15 +510,15 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
 
       <Card>
         <h3 className="mb-1 text-base font-bold text-slate-800 dark:text-slate-100">
-          בקשת ת״ש (תנאי שירות)
+          תנאי שירות (ת״ש)
         </h3>
         <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          בקשה לתנאי שירות — כמו בקשת פטור: פירוט ומסמכים, והמנהל קובע מה מאושר.
+          תנאי השירות הקיימים אצלך — פירוט ומסמכים. המנהל מעיין וקובע אותם.
         </p>
 
         <RequestEditor
-          title="אילו תנאי שירות אתה מבקש?"
-          description="פרט את הבקשה וצרף מסמכים תומכים."
+          title="תנאי השירות שלי"
+          description="פרט את תנאי השירות וצרף מסמכים תומכים."
           placeholder='לדוגמה: הקלות בשמירות בגלל לימודים'
           request={soldier.serviceRequest}
           onUpdate={(patch) => updateRequest('serviceRequest', patch)}
@@ -570,66 +541,6 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
               המנהל טרם קבע תנאי שירות.
             </p>
           )}
-        </div>
-      </Card>
-
-      <Card>
-        <h3 className="mb-1 text-base font-bold text-slate-800 dark:text-slate-100">
-          ההעדפות שלי
-        </h3>
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          השיבוץ נותן עדיפות לתורנויות שמסומנות כמועדפות.
-        </p>
-        <div className="space-y-2">
-          {editableDuties.map((duty) => {
-            const level = soldier.preferences[duty.id];
-            return (
-              <div
-                key={duty.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700"
-              >
-                <span className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                  <span className={`h-2.5 w-2.5 rounded-full ${DUTY_COLORS[duty.color].dot}`} />
-                  {duty.nameHe}
-                </span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setPreference(duty.id, level === 'prefer' ? null : 'prefer')}
-                    className={`rounded-lg border px-2 py-1 text-xs transition ${
-                      level === 'prefer'
-                        ? 'border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200'
-                        : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    👍 מעדיף
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreference(duty.id, null)}
-                    className={`rounded-lg border px-2 py-1 text-xs transition ${
-                      !level
-                        ? 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
-                        : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    רגיל
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreference(duty.id, level === 'avoid' ? null : 'avoid')}
-                    className={`rounded-lg border px-2 py-1 text-xs transition ${
-                      level === 'avoid'
-                        ? 'border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200'
-                        : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    👎 מעדיף להימנע
-                  </button>
-                </div>
-              </div>
-            );
-          })}
         </div>
       </Card>
 

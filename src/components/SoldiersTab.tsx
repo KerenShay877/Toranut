@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { AppData, Soldier } from '../types';
-import { EXEMPTION_LABELS, GUARD_DUTY_ID } from '../constants';
+import { EXEMPTION_LABELS } from '../constants';
 import { formatPoints, newId } from '../lib/utils';
 import { emptyRequest } from '../lib/constraints';
 import { suggestionsForPersonalNumber } from '../lib/auth';
@@ -101,7 +101,7 @@ export default function SoldiersTab({
         <EmptyState
           icon="👥"
           title="עוד אין חיילים ברשימה"
-          description="הוסף חיילים, הגדר פטורים והעדפות, ואז אפשר לשבץ תורנויות באופן אוטומטי. חייל חדש מומלץ להוסיף בלשונית החיילים החדשים."
+          description="הוסף חיילים והגדר פטורים, ואז אפשר לשבץ תורנויות באופן אוטומטי. חייל חדש מומלץ להוסיף בלשונית החיילים החדשים."
         >
           <Button variant="primary" onClick={onGoToNewSoldiers}>
             🌱 לחיילים החדשים
@@ -166,15 +166,11 @@ export default function SoldiersTab({
                 <th className="px-4 py-3 font-medium">סטטוס</th>
                 <th className="px-4 py-3 font-medium">ניקוד</th>
                 <th className="px-4 py-3 font-medium">פטורים</th>
-                <th className="px-4 py-3 font-medium">העדפות</th>
                 <th className="px-4 py-3 font-medium"></th>
               </tr>
             </thead>
             <tbody>
               {soldiers.map((soldier) => {
-                const preferenceChips = data.dutyTypes.filter(
-                  (duty) => duty.id !== GUARD_DUTY_ID && soldier.preferences[duty.id],
-                );
                 return (
                   <tr
                     key={soldier.id}
@@ -192,10 +188,10 @@ export default function SoldiersTab({
                           soldier.exemptionRequest.documents.length > 0 ||
                           soldier.serviceRequest.documents.length > 0) && (
                           <span
-                            title="יש בקשה מהחייל — פתחו את כרטיס החייל"
+                            title="החייל עדכן פטורים או ת״ש — פתחו את כרטיס החייל"
                             className="rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200"
                           >
-                            📎 בקשה
+                            📎 פרטים
                           </span>
                         )}
                       </span>
@@ -230,23 +226,6 @@ export default function SoldiersTab({
                           soldier.exemptions.map((tag) => (
                             <Badge key={tag} tone="hard">
                               {EXEMPTION_LABELS[tag]}
-                            </Badge>
-                          ))
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {preferenceChips.length === 0 ? (
-                          <span className="text-slate-300 dark:text-slate-600">—</span>
-                        ) : (
-                          preferenceChips.map((duty) => (
-                            <Badge
-                              key={duty.id}
-                              tone={soldier.preferences[duty.id] === 'prefer' ? 'success' : 'soft'}
-                            >
-                              {soldier.preferences[duty.id] === 'prefer' ? '👍' : '👎'}{' '}
-                              {duty.nameHe}
                             </Badge>
                           ))
                         )}

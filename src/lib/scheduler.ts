@@ -4,8 +4,6 @@ import { getConstraintDates, isExemptFromDuty } from './rules';
 import { assignmentEnd, buildDutySlots, isGraceForStart, rangesOverlap } from './slots';
 import { newId, round2 } from './utils';
 
-const PREFER_BONUS = 1.5;
-const AVOID_PENALTY = 2;
 const REPEAT_DUTY_PENALTY = 1.25;
 
 export const NO_CANDIDATE_REASON = 'אין חיילים זמינים ללא פטור/אילוץ';
@@ -36,7 +34,6 @@ interface SoldierRange {
  * Soft rules (tie-breakers):
  *  - lowest points (historical + points accumulated in this run)
  *  - avoid repeating the same duty type
- *  - soldier preferences
  */
 export function generateAssignments(data: AppData, month: string): Assignment[] {
   const slots = buildDutySlots(data, month);
@@ -93,11 +90,8 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
 
   const scoreFor = (soldier: Soldier, duty: DutyType): number => {
     const base = soldier.points + (monthlyPoints.get(soldier.id) ?? 0);
-    const preference = soldier.preferences[duty.id];
-    const preferenceScore =
-      preference === 'avoid' ? AVOID_PENALTY : preference === 'prefer' ? -PREFER_BONUS : 0;
     const repeats = dutyCounts.get(`${soldier.id}|${duty.id}`) ?? 0;
-    return base + preferenceScore + repeats * REPEAT_DUTY_PENALTY;
+    return base + repeats * REPEAT_DUTY_PENALTY;
   };
 
   const pickBest = (pool: Soldier[], duty: DutyType): Soldier | null => {

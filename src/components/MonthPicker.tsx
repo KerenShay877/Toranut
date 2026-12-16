@@ -6,10 +6,31 @@ interface Props {
 }
 
 const selectClass =
-  'cursor-pointer rounded-lg bg-transparent px-1 py-1 text-sm font-semibold text-slate-800 outline-none transition hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800';
+  'h-8 cursor-pointer rounded-lg border-0 bg-transparent px-1 text-xs font-semibold text-slate-800 outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-300 sm:px-2 sm:text-sm dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:ring-indigo-500/40';
 
 const arrowClass =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg font-bold leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100';
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500 sm:h-8 sm:w-8 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:disabled:hover:text-slate-400';
+
+function Chevron({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-4 w-4"
+    >
+      {direction === 'right' ? (
+        <path d="M9 6l6 6-6 6" />
+      ) : (
+        <path d="M15 6l-6 6 6 6" />
+      )}
+    </svg>
+  );
+}
 
 /**
  * Months the app may show: the previous month (so last month's points can still
@@ -30,8 +51,8 @@ function allowedMonths(): string[] {
 }
 
 /**
- * Compact month switcher: previous / next arrows around the month and year
- * selects, with a "היום" shortcut that appears only when another month is
+ * Compact month switcher: tidy previous / next controls around the month and
+ * year selects, with a "היום" shortcut that appears only when another month is
  * shown.
  */
 export default function MonthPicker({ month, onChange }: Props) {
@@ -66,9 +87,9 @@ export default function MonthPicker({ month, onChange }: Props) {
   };
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 sm:gap-1.5">
       <div
-        className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+        className="flex h-9 items-center gap-0.5 rounded-xl border border-slate-200 bg-white px-0.5 shadow-sm sm:h-10 sm:px-1 dark:border-slate-700 dark:bg-slate-900"
         role="group"
         aria-label="בחירת חודש"
       >
@@ -80,7 +101,7 @@ export default function MonthPicker({ month, onChange }: Props) {
           disabled={!canGoBack}
           className={arrowClass}
         >
-          ›
+          <Chevron direction="right" />
         </button>
 
         <select
@@ -99,7 +120,7 @@ export default function MonthPicker({ month, onChange }: Props) {
           })}
         </select>
 
-        <span aria-hidden="true" className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+        <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-slate-200 dark:bg-slate-700" />
 
         <select
           value={year}
@@ -123,7 +144,7 @@ export default function MonthPicker({ month, onChange }: Props) {
           disabled={!canGoForward}
           className={arrowClass}
         >
-          ‹
+          <Chevron direction="left" />
         </button>
       </div>
 
@@ -132,7 +153,7 @@ export default function MonthPicker({ month, onChange }: Props) {
           type="button"
           onClick={() => onChange(currentMonth)}
           title="חזרה לחודש הנוכחי"
-          className="h-9 shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-200 dark:hover:bg-slate-800"
+          className="h-9 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-[11px] font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 sm:h-10 sm:px-3 sm:text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-200 dark:hover:bg-slate-800"
         >
           היום
         </button>
