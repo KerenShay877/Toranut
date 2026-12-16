@@ -30,10 +30,8 @@ interface Props {
   month: string;
   onChange: (updater: (prev: AppData) => AppData) => void;
   notify: (message: string) => void;
-  /** Admin can generate, edit, swap and clear. Guests only read the board. */
+  /** Admin can generate, edit, swap and clear. Everyone else only reads the board. */
   canEdit: boolean;
-  /** Admins and soldiers may open a duty card; the guest board is read-only. */
-  canOpenCard: boolean;
   onOpenSettings: () => void;
 }
 
@@ -43,7 +41,6 @@ export default function ScheduleTab({
   onChange,
   notify,
   canEdit,
-  canOpenCard,
   onOpenSettings,
 }: Props) {
   const [cardId, setCardId] = useState<string | null>(null);
@@ -430,7 +427,6 @@ export default function ScheduleTab({
                       duty={duty}
                       soldier={soldier}
                       date={activeDate}
-                      canOpen={canOpenCard}
                       onOpen={() => setCardId(assignment.id)}
                     />
                   );
@@ -508,7 +504,6 @@ export default function ScheduleTab({
                           duty={duty}
                           soldier={soldier}
                           date={date}
-                          canOpen={canOpenCard}
                           onOpen={() => setCardId(assignment.id)}
                         />
                       );
@@ -531,7 +526,7 @@ export default function ScheduleTab({
         </div>
       </div>
 
-      {canOpenCard && cardAssignment && schedule && (
+      {cardAssignment && schedule && (
         <DutyCardModal
           data={data}
           assignment={cardAssignment}
@@ -559,14 +554,12 @@ function CalendarEntry({
   duty,
   soldier,
   date,
-  canOpen,
   onOpen,
 }: {
   assignment: Assignment;
   duty: DutyType;
   soldier: Soldier | undefined;
   date: string;
-  canOpen: boolean;
   onOpen: () => void;
 }) {
   const colors = DUTY_COLORS[duty.color];
@@ -576,22 +569,17 @@ function CalendarEntry({
   const grace = Boolean(soldier && isGraceForStart(soldier, assignment.date));
   const hours = assignmentHours(assignment, duty);
 
-  /** Guests get the same card, but it is not clickable. */
-  const shell = (content: React.ReactNode, className: string, title: string) =>
-    canOpen ? (
-      <button
-        type="button"
-        onClick={onOpen}
-        title={title}
-        className={`${className} cursor-pointer transition hover:shadow-md`}
-      >
-        {content}
-      </button>
-    ) : (
-      <div title={title} className={className}>
-        {content}
-      </div>
-    );
+  /** Every role gets a clickable card with the full details. */
+  const shell = (content: React.ReactNode, className: string, title: string) => (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={title}
+      className={`${className} cursor-pointer transition hover:shadow-md`}
+    >
+      {content}
+    </button>
+  );
 
   if (!isStart) {
     return shell(

@@ -7,7 +7,7 @@
 import { lastDayOfMonth, toMonthKey } from './lib/dates';
 
 export const STORAGE_KEY = 'toranut.data.v1';
-export const DATA_VERSION = 7;
+export const DATA_VERSION = 8;
 
 /**
  * הגנ"ש (settlement defense) is scheduled by its own scheduler, apart from the
@@ -25,7 +25,7 @@ export const RULE_HOURS: Record<string, { start: string; end: string }> = {
   'bunker-morning': { start: '07:30', end: '20:00' },
   'bunker-night': { start: '19:30', end: '08:00' },
   escort: { start: '07:00', end: '19:00' },
-  guard: { start: '19:00', end: '07:00' },
+  guard: { start: '00:00', end: '23:59' },
 };
 
 /** Hours used before RULES.md was applied, so old data can be migrated safely. */
@@ -224,8 +224,8 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     color: 'rose',
     detailsHe:
       '',
-    defaultStartTime: '19:00',
-    defaultEndTime: '07:00',
+    defaultStartTime: '00:00',
+    defaultEndTime: '23:59',
   },
 ];
 

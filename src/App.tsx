@@ -680,7 +680,6 @@ export default function App() {
             onChange={update}
             notify={notify}
             canEdit={isAdmin}
-            canOpenCard={role !== 'guest'}
             onOpenSettings={() => setTab('scheduleSettings')}
           />
         )}
