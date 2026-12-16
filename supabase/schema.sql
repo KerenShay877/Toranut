@@ -222,7 +222,8 @@ create policy "documents delete own or admin" on storage.objects
 
 -- ---------------------------------------------------------------------------
 -- 6. Grants and the initial (empty) shared document.
---    Anonymous visitors get nothing: a login is required to read the board.
+--    Anonymous visitors cannot read app_state directly; they only get the
+--    sanitized read-only board through public.guest_state() (section 7).
 -- ---------------------------------------------------------------------------
 grant select, insert, update, delete on public.profiles to authenticated;
 grant select, insert, update, delete on public.app_state to authenticated;
@@ -257,3 +258,51 @@ where personal_number like 's%';
 -- After the first admin login exists, promote it once:
 --   update public.profiles set role = 'admin' where personal_number = '<your number>';
 -- The admin username is `s<number>`; the profile stores the digits only.
+
+-- ---------------------------------------------------------------------------
+-- 7. Public guest board: read-only projection of app_state for visitors who
+--    are not signed in. It never exposes personal numbers, passwords, soldier
+--    requests, documents, constraints, preferences or service conditions.
+-- ---------------------------------------------------------------------------
+create or replace function public.guest_state()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (
+      select jsonb_build_object(
+        'version', coalesce(data->'version', to_jsonb(8)),
+        'soldiers', coalesce(
+          (
+            select jsonb_agg(
+              jsonb_build_object(
+                'id', soldier.value->'id',
+                'fullName', soldier.value->'fullName',
+                'isActive', coalesce(soldier.value->'isActive', 'true'::jsonb),
+                'points', coalesce(soldier.value->'points', '0'::jsonb),
+                'graceUntil', soldier.value->'graceUntil'
+              )
+            )
+            from jsonb_array_elements(coalesce(data->'soldiers', '[]'::jsonb)) as soldier(value)
+          ),
+          '[]'::jsonb
+        ),
+        'dutyTypes', coalesce(data->'dutyTypes', '[]'::jsonb),
+        'constraints', '[]'::jsonb,
+        'requirements', '[]'::jsonb,
+        'rangeEvents', '[]'::jsonb,
+        'schedules', coalesce(data->'schedules', '{}'::jsonb),
+        'settings', '{}'::jsonb
+      )
+      from public.app_state
+      where id = 'main'
+    ),
+    '{}'::jsonb
+  );
+$$;
+
+revoke all on function public.guest_state() from public;
+grant execute on function public.guest_state() to anon, authenticated;

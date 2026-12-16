@@ -22,6 +22,7 @@ import {
   currentRemoteSession,
   deleteRemoteAccount,
   listAccounts,
+  loadGuestData,
   loadRemoteData,
   resetRemoteAccount,
   saveRemoteDocument,
@@ -267,8 +268,15 @@ export default function App() {
 
         if (!session) {
           sessionRef.current = null;
-          setData(createDefaultData());
-          setTab(LOGIN_TAB);
+          try {
+            const guest = await loadGuestData();
+            if (cancelled) return;
+            applyServerData(guest);
+          } catch {
+            if (cancelled) return;
+            setData(createDefaultData());
+          }
+          setTab('schedule');
           return;
         }
 
@@ -310,13 +318,17 @@ export default function App() {
   }, [data, remoteReady]);
 
   const refreshFromServer = async () => {
+    if (!isRemoteEnabled) return;
     const session = sessionRef.current;
-    if (!isRemoteEnabled || !session) return;
     setRemoteBusy(true);
     try {
-      const server = await loadRemoteData();
-      applyServerData(applySession(server, session));
-      if (session.role === 'admin') await refreshAccounts();
+      if (session) {
+        const server = await loadRemoteData();
+        applyServerData(applySession(server, session));
+        if (session.role === 'admin') await refreshAccounts();
+      } else {
+        applyServerData(await loadGuestData());
+      }
       setToast('הנתונים עודכנו');
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'רענון הנתונים נכשל');
@@ -368,9 +380,13 @@ export default function App() {
     if (isRemoteEnabled) {
       await signOutRemote();
       sessionRef.current = null;
-      setData(createDefaultData());
       setAccounts([]);
-      setTab(LOGIN_TAB);
+      try {
+        applyServerData(await loadGuestData());
+      } catch {
+        setData(createDefaultData());
+      }
+      setTab('schedule');
       setToast('התנתקת');
       return;
     }
@@ -378,7 +394,7 @@ export default function App() {
       ...prev,
       settings: { ...prev.settings, currentRole: 'guest', currentSoldierId: null },
     }));
-    setTab(LOGIN_TAB);
+    setTab('schedule');
     setToast('התנתקת');
   };
 
@@ -619,7 +635,7 @@ export default function App() {
             <MonthPicker month={month} onChange={setMonth} />
 
             <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-              {isRemoteEnabled && role !== 'guest' && (
+              {isRemoteEnabled && (
                 <IconButton
                   label="רענון נתונים"
                   onClick={() => void refreshFromServer()}

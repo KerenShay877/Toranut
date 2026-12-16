@@ -136,8 +136,8 @@ export default function ScheduleTab({
       notify('אין דרישות תורנות לחודש זה — הוסף אותן ב״דרישות החודש״');
       return;
     }
-    if (schedule?.committed || schedule?.placementApproved) {
-      notify('השיבוץ כבר אושר — יש לבטל את האישור לפני שיבוץ מחדש');
+    if (schedule?.committed) {
+      notify('החודש כבר אושר — יש לבטל את אישור הניקוד לפני שיבוץ מחדש');
       return;
     }
     if (
@@ -182,8 +182,8 @@ export default function ScheduleTab({
 
   const clearSchedule = () => {
     if (!schedule) return;
-    if (schedule.committed || schedule.placementApproved) {
-      notify('יש לבטל את אישור השיבוץ לפני מחיקת השיבוץ');
+    if (schedule.committed) {
+      notify('יש לבטל את אישור הניקוד לפני מחיקת השיבוץ');
       return;
     }
     if (!window.confirm('למחוק את השיבוץ של חודש זה?')) return;
@@ -311,7 +311,7 @@ export default function ScheduleTab({
               {assignedSlots} שיבוצים בחודש
             </span>
 
-            {canEdit && !schedule.committed && !schedule.placementApproved && (
+            {canEdit && !schedule.committed && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button variant="ghost" onClick={clearSchedule} className="text-xs sm:text-sm">
                   מחיקת השיבוץ
@@ -790,7 +790,7 @@ function DutyCardModal({
           </>
         ) : (
           <>
-            {canEdit && !schedule.committed && !schedule.placementApproved && (
+            {canEdit && !schedule.committed && (
               <>
                 <Button variant="primary" onClick={() => setPicking(true)}>
                   {soldier ? '🔄 החלפת חייל' : '＋ שיבוץ חייל'}
@@ -1058,7 +1058,7 @@ function DutyCardModal({
             <div className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm leading-6 text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-200">
               {duty.detailsHe.trim() || 'לא הוזנו פרטי תורנות עדיין.'}
             </div>
-            {canEdit && !schedule.committed && !schedule.placementApproved && (
+            {canEdit && !schedule.committed && (
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                 אפשר לערוך את הכרטיס ישירות בכפתור עריכת הכרטיס.
               </p>
@@ -1071,11 +1071,9 @@ function DutyCardModal({
             </p>
           )}
 
-          {(schedule.committed || schedule.placementApproved) && (
+          {schedule.committed && (
             <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-              {schedule.committed
-                ? 'החודש אושר — לא ניתן להחליף חייל.'
-                : 'השיבוץ אושר — לא ניתן להחליף חייל.'}
+              החודש אושר — לא ניתן להחליף חייל.
             </p>
           )}
         </div>

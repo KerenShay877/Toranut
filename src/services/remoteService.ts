@@ -144,6 +144,17 @@ export async function saveRemoteDocument(data: AppData): Promise<void> {
   if (error) throw new Error(describeError(error));
 }
 
+/**
+ * Public read-only snapshot for a guest who is not signed in: the shared
+ * document without personal numbers or any soldier-owned submission. The
+ * `guest_state` SQL function builds this projection on the server.
+ */
+export async function loadGuestData(): Promise<AppData> {
+  const { data, error } = await client().rpc('guest_state');
+  if (error) throw new Error(describeError(error));
+  return normalizeData(data ?? {});
+}
+
 /** Writes the signed-in soldier's own row. RLS makes any other row impossible. */
 export async function saveRemoteSubmission(
   soldierId: string,
