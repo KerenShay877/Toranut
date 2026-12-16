@@ -330,6 +330,7 @@ function normalizeSchedule(input: Partial<MonthSchedule>, month: string): MonthS
     month,
     assignments,
     generatedAt: typeof input.generatedAt === 'string' ? input.generatedAt : null,
+    placementApproved: input.placementApproved === true,
     committed: input.committed === true,
     committedAt: typeof input.committedAt === 'string' ? input.committedAt : null,
     committedPoints,

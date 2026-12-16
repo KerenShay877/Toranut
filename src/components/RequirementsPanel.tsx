@@ -127,7 +127,7 @@ export default function RequirementsPanel({
       schedules: Object.fromEntries(
         Object.entries(prev.schedules).map(([key, schedule]) => [
           key,
-          schedule.committed
+          schedule.committed || schedule.placementApproved
             ? schedule
             : {
                 ...schedule,

@@ -63,7 +63,7 @@ export function removeRequirement(data: AppData, requirementId: string): AppData
   const schedules = Object.fromEntries(
     Object.entries(data.schedules).map(([month, schedule]) => [
       month,
-      schedule.committed
+      schedule.committed || schedule.placementApproved
         ? schedule
         : {
             ...schedule,

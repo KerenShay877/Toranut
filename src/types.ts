@@ -157,6 +157,8 @@ export interface MonthSchedule {
   month: string;
   assignments: Assignment[];
   generatedAt: string | null;
+  /** Placement approved from the monthly requirements page. */
+  placementApproved: boolean;
   committed: boolean;
   committedAt: string | null;
   /** Snapshot of points added on commit, so it can be undone exactly. */
