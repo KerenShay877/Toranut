@@ -110,13 +110,7 @@ function resetPointsLedger(data: AppData, version: number): AppData {
     schedules: Object.fromEntries(
       Object.entries(data.schedules).map(([month, schedule]) => [
         month,
-        {
-          ...schedule,
-          committed: false,
-          placementApproved: false,
-          committedAt: null,
-          committedPoints: {},
-        },
+        { ...schedule, committed: false, committedAt: null, committedPoints: {} },
       ]),
     ) as AppData['schedules'],
   };
@@ -337,7 +331,6 @@ function normalizeSchedule(input: Partial<MonthSchedule>, month: string): MonthS
     assignments,
     generatedAt: typeof input.generatedAt === 'string' ? input.generatedAt : null,
     committed: input.committed === true,
-    placementApproved: input.placementApproved === true,
     committedAt: typeof input.committedAt === 'string' ? input.committedAt : null,
     committedPoints,
   };

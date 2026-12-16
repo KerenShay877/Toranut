@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { AppData } from '../types';
 import { DUTY_COLORS } from '../constants';
-import { getAllTimeDutyCounts } from '../lib/points';
 import { formatPoints } from '../lib/utils';
 import { Card } from './ui';
 
@@ -10,20 +9,17 @@ interface Props {
 }
 
 /**
- * The public fairness table: how many approved duties every active soldier did
- * and the points he carries. It is read-only for everyone, and the admin adds
- * points from the separate approval screen.
+ * The public fairness table: the points each active soldier carries. It is
+ * read-only for everyone, and the admin adds points from the separate approval
+ * screen.
  */
 export default function PointsTab({ data }: Props) {
-  const allTimeDuties = useMemo(() => getAllTimeDutyCounts(data), [data]);
-
   const rows = useMemo(
     () =>
       data.soldiers
         .filter((soldier) => soldier.isActive)
         .map((soldier) => ({
           soldier,
-          duties: allTimeDuties.get(soldier.id) ?? 0,
           points: soldier.points,
         }))
         .sort(
@@ -31,11 +27,10 @@ export default function PointsTab({ data }: Props) {
             b.points - a.points ||
             a.soldier.fullName.localeCompare(b.soldier.fullName, 'he'),
         ),
-    [data.soldiers, allTimeDuties],
+    [data.soldiers],
   );
 
   const totalPoints = rows.reduce((sum, row) => sum + row.points, 0);
-  const totalDuties = rows.reduce((sum, row) => sum + row.duties, 0);
   const top = rows.find((row) => row.points > 0) ?? null;
   const myId =
     data.settings.currentRole === 'soldier' ? data.settings.currentSoldierId : null;
@@ -49,21 +44,13 @@ export default function PointsTab({ data }: Props) {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-white dark:border-indigo-400/30 dark:from-indigo-500/10 dark:to-slate-900/70">
           <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
             ניקוד מצטבר
           </p>
           <p className="mt-1 text-2xl font-extrabold text-indigo-900 dark:text-indigo-100">
             {formatPoints(totalPoints)}
-          </p>
-        </Card>
-        <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50 to-white dark:border-emerald-400/30 dark:from-emerald-500/10 dark:to-slate-900/70">
-          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-            תורנויות שאושרו
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-emerald-900 dark:text-emerald-100">
-            {totalDuties}
           </p>
         </Card>
         <Card className="border-slate-200 bg-gradient-to-br from-slate-50 to-white dark:border-slate-700 dark:from-slate-800/60 dark:to-slate-900/70">
@@ -81,14 +68,12 @@ export default function PointsTab({ data }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 text-right text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
-                <th className="px-3 py-3 font-medium">#</th>
                 <th className="px-4 py-3 font-medium">חייל</th>
-                <th className="px-4 py-3 font-medium">תורנויות שאושרו</th>
                 <th className="px-4 py-3 font-medium">ניקוד מצטבר</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ soldier, duties, points }, index) => (
+              {rows.map(({ soldier, points }) => (
                 <tr
                   key={soldier.id}
                   className={`border-t border-slate-100 transition dark:border-slate-800 ${
@@ -97,21 +82,9 @@ export default function PointsTab({ data }: Props) {
                       : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                   }`}
                 >
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
-                        index === 0 && points > 0
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
-                          : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    >
-                      {index + 1}
-                    </span>
-                  </td>
                   <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">
                     {soldier.fullName}
                   </td>
-                  <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{duties}</td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200">
                       {formatPoints(points)}
@@ -122,7 +95,7 @@ export default function PointsTab({ data }: Props) {
               {rows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={2}
                     className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                   >
                     אין חיילים פעילים להצגה.
@@ -141,7 +114,7 @@ export default function PointsTab({ data }: Props) {
           .map((duty) => (
             <span key={duty.id} className="inline-flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full ${DUTY_COLORS[duty.color].dot}`} />
-              {duty.nameHe} · {formatPoints(duty.pointWeight)}
+              {duty.nameHe}
             </span>
           ))}
       </div>

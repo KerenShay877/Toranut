@@ -158,7 +158,6 @@ export interface MonthSchedule {
   assignments: Assignment[];
   generatedAt: string | null;
   committed: boolean;
-  placementApproved?: boolean;
   committedAt: string | null;
   /** Snapshot of points added on commit, so it can be undone exactly. */
   committedPoints: Record<string, number>;

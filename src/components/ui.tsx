@@ -68,10 +68,12 @@ export interface MenuItem {
  */
 export function Menu({
   label,
+  ariaLabel,
   items,
   align = 'end',
 }: {
   label: ReactNode;
+  ariaLabel?: string;
   items: MenuItem[];
   align?: 'start' | 'end';
 }) {
@@ -104,7 +106,8 @@ export function Menu({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-        title={typeof label === 'string' ? label : undefined}
+        title={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
+        aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
       >
         {label}
       </button>
@@ -264,12 +267,23 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4 dark:bg-black/70"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl dark:border dark:border-slate-700 dark:bg-slate-900 ${
           wide ? 'sm:max-w-3xl' : 'sm:max-w-xl'
         }`}

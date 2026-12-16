@@ -70,7 +70,10 @@ export default function NavTabs({ tabs, active, onSelect, badgeFor, session }: P
   const account = tabs.filter((item) => item.group === 'account');
 
   return (
-    <nav className="mx-auto max-w-7xl border-b border-slate-200/80 px-2 dark:border-slate-800 sm:px-4">
+    <nav
+      aria-label="ניווט ראשי"
+      className="mx-auto max-w-7xl border-b border-slate-200/80 px-2 dark:border-slate-800 sm:px-4"
+    >
       <div className="flex items-stretch">
         <div className="flex min-w-0 grow items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {main.map(renderTab)}

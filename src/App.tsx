@@ -637,15 +637,7 @@ export default function App() {
                 {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
               </IconButton>
 
-              <Menu
-                label={
-                  <>
-                    <DotsIcon />
-                    <span className="hidden text-xs font-semibold sm:inline">עוד</span>
-                  </>
-                }
-                items={topActions}
-              />
+              <Menu label={<DotsIcon />} ariaLabel="עוד" items={topActions} />
             </div>
 
             <input

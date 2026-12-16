@@ -113,16 +113,3 @@ export function getCommittedMonths(data: AppData): CommittedMonth[] {
     }))
     .sort((a, b) => b.month.localeCompare(a.month));
 }
-
-/** Assignments per soldier across every approved month. */
-export function getAllTimeDutyCounts(data: AppData): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const schedule of Object.values(data.schedules)) {
-    if (!schedule.committed) continue;
-    for (const assignment of schedule.assignments) {
-      if (!assignment.soldierId) continue;
-      map.set(assignment.soldierId, (map.get(assignment.soldierId) ?? 0) + 1);
-    }
-  }
-  return map;
-}
