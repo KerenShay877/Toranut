@@ -10,7 +10,7 @@ import {
   todayKey,
   weekdayOf,
 } from '../lib/dates';
-import { getAssignmentWarnings } from '../lib/rules';
+import { getReplacementCandidates } from '../lib/recommendations';
 import { GRACE_ASSIGNMENT_NOTE, generateAssignments } from '../lib/scheduler';
 import {
   assignmentEnd,
@@ -18,7 +18,7 @@ import {
   buildDutySlots,
   isGraceForStart,
 } from '../lib/slots';
-import { formatPoints, round2 } from '../lib/utils';
+import { formatPoints } from '../lib/utils';
 import { getMonthPoints } from '../lib/points';
 import { Badge, Button, Modal, inputClass } from './ui';
 
@@ -673,31 +673,23 @@ function DutyCardModal({
 
   const candidates = useMemo(() => {
     if (!duty) return [];
-    return data.soldiers
-      .filter((item) => item.isActive || item.id === assignment.soldierId)
-      .map((item) => ({
-        soldier: item,
-        total: round2(item.points + (monthPoints.get(item.id) ?? 0)),
-        warnings: getAssignmentWarnings({
-          soldier: item,
-          duty,
-          start: assignment.date,
-          end,
-          data,
-          assignments: schedule.assignments,
-          ignoreAssignmentId: assignment.id,
-        }),
-      }))
-      .sort(
-        (a, b) =>
-          a.total - b.total ||
-          a.soldier.fullName.localeCompare(b.soldier.fullName, 'he'),
-      );
-  }, [data, monthPoints, assignment, schedule, duty, end]);
+    return getReplacementCandidates({
+      data,
+      duty,
+      assignment,
+      schedule,
+      monthPoints,
+    });
+  }, [data, monthPoints, assignment, schedule, duty]);
 
   const filtered = candidates.filter((item) =>
     item.soldier.fullName.includes(query.trim()),
   );
+  const recommended = candidates.filter(
+    (item) => item.soldier.id !== assignment.soldierId && item.tier <= 1,
+  );
+  const quickPicks = recommended.slice(0, 3);
+  const topPick = quickPicks[0];
 
   if (!duty) {
     return (
@@ -792,7 +784,25 @@ function DutyCardModal({
           <>
             {canEdit && !schedule.committed && (
               <>
-                <Button variant="primary" onClick={() => setPicking(true)}>
+                {soldier && (
+                  <Button
+                    variant="success"
+                    onClick={() => {
+                      setQuery('');
+                      setPicking(true);
+                    }}
+                    title="המלצת מחליף מהירה לפי כל הכללים והניקוד"
+                  >
+                    ⚡ בלת״ם — המלצת מחליף
+                  </Button>
+                )}
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setQuery('');
+                    setPicking(true);
+                  }}
+                >
                   {soldier ? '🔄 החלפת חייל' : '＋ שיבוץ חייל'}
                 </Button>
                 <Button onClick={beginEdit}>✎ עריכת הכרטיס</Button>
@@ -923,6 +933,64 @@ function DutyCardModal({
         </div>
       ) : picking ? (
         <div>
+          {query.trim() === '' && topPick && (
+            <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-400/30 dark:bg-emerald-500/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    ⚡ המלצה להחלפה מהירה (בלת״ם)
+                  </p>
+                  <p className="text-base font-bold text-slate-800 dark:text-slate-100">
+                    {topPick.soldier.fullName}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    ניקוד:{' '}
+                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                      {formatPoints(topPick.totalPoints)}
+                    </span>
+                    {topPick.tier === 1
+                      ? ' · חייל חדש בתקופת חסד'
+                      : ' · עומד בכל התנאים'}
+                  </p>
+                </div>
+                <Button
+                  variant="success"
+                  onClick={() => {
+                    onAssign(assignment.id, topPick.soldier.id);
+                    setPicking(false);
+                  }}
+                >
+                  החלף עכשיו
+                </Button>
+              </div>
+              {quickPicks.length > 1 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-emerald-200 pt-2 dark:border-emerald-400/20">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    חלופות מומלצות:
+                  </span>
+                  {quickPicks.slice(1).map((candidate) => (
+                    <button
+                      key={candidate.soldier.id}
+                      type="button"
+                      onClick={() => {
+                        onAssign(assignment.id, candidate.soldier.id);
+                        setPicking(false);
+                      }}
+                      className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-400/30 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
+                    >
+                      {candidate.soldier.fullName} ({formatPoints(candidate.totalPoints)})
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {query.trim() === '' && !topPick && (
+            <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
+              אין חייל פנוי שעומד בכל התנאים לתורנות זו. אפשר לשבץ ידנית מהרשימה
+              למטה (עם אזהרה).
+            </div>
+          )}
           <input
             className={inputClass}
             placeholder="חיפוש חייל לפי שם..."
@@ -931,7 +999,7 @@ function DutyCardModal({
             autoFocus
           />
           <p className="mt-1 mb-3 text-xs text-slate-500 dark:text-slate-400">
-            מסודרים לפי ניקוד. אזהרה לא מונעת שיבוץ.
+            מסודרים לפי התאמה וניקוד: קודם מי שעומד בכל התנאים. אזהרה לא מונעת שיבוץ.
           </p>
           <div className="space-y-1.5">
             {filtered.length === 0 && (
@@ -939,7 +1007,7 @@ function DutyCardModal({
                 לא נמצאו חיילים
               </p>
             )}
-            {filtered.map(({ soldier: item, total, warnings }) => {
+            {filtered.map(({ soldier: item, totalPoints, warnings, tier }) => {
               const isCurrent = item.id === assignment.soldierId;
               return (
                 <button
@@ -963,6 +1031,13 @@ function DutyCardModal({
                           (משובץ כעת)
                         </span>
                       )}
+                      {!isCurrent && tier < 2 && (
+                        <span className="ms-2 align-middle">
+                          <Badge tone={tier === 0 ? 'success' : 'indigo'}>
+                            {tier === 0 ? '⭐ מומלץ' : '🌱 חייל חדש'}
+                          </Badge>
+                        </span>
+                      )}
                       {!item.isActive && (
                         <span className="ms-2 text-xs font-normal text-slate-400 dark:text-slate-500">
                           (לא פעיל)
@@ -972,7 +1047,7 @@ function DutyCardModal({
                     <span className="text-xs text-slate-500 dark:text-slate-400">
                       ניקוד:{' '}
                       <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                        {formatPoints(total)}
+                        {formatPoints(totalPoints)}
                       </span>
                     </span>
                   </span>

@@ -37,6 +37,7 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
       pointWeight: 1,
       isNightOrMultiDay: false,
       blockedByExemptions: [],
+      requiresValidRange: false,
       isActive: true,
       color: 'slate',
       detailsHe: '',
@@ -233,6 +234,18 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
                   לילה / מחייב מנוחה
                 </label>
                 {duty.isNightOrMultiDay && <Badge tone="indigo">🌙 מנוחה</Badge>}
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    className="accent-indigo-600"
+                    checked={duty.requiresValidRange}
+                    onChange={(event) =>
+                      updateDuty(duty.id, { requiresValidRange: event.target.checked })
+                    }
+                  />
+                  נושאת נשק — דורשת מטווח בתוקף
+                </label>
+                {duty.requiresValidRange && <Badge tone="soft">🎯 מטווח בתוקף</Badge>}
                 <Badge tone="info">
                   🕒{' '}
                   <span dir="ltr" className="inline-block">

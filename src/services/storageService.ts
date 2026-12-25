@@ -188,6 +188,7 @@ function normalizeSoldier(input: Partial<Soldier>): Soldier {  return {
     // On the shared server Supabase Auth owns the passwords. Keeping a copy in
     // the shared document would expose it to every signed-in soldier.
     password: isRemoteEnabled ? '' : typeof input.password === 'string' ? input.password : '',
+    hasValidRange: input.hasValidRange === true,
     exemptions: Array.isArray(input.exemptions) ? input.exemptions : [],
     exemptionRequest: normalizeRequest(input.exemptionRequest),
     serviceRequest: normalizeRequest(input.serviceRequest),
@@ -220,6 +221,10 @@ function normalizeDuty(input: Partial<DutyType>, index: number): DutyType {
     blockedByExemptions: Array.isArray(input.blockedByExemptions)
       ? input.blockedByExemptions
       : [],
+    requiresValidRange:
+      typeof input.requiresValidRange === 'boolean'
+        ? input.requiresValidRange
+        : (fallback?.requiresValidRange ?? false),
     isActive: input.isActive !== false,
     color,
     detailsHe:

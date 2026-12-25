@@ -1,6 +1,6 @@
 import type { AppData, Assignment, DutyType, Soldier } from '../types';
 import { shiftDate } from './dates';
-import { getConstraintDates, isExemptFromDuty } from './rules';
+import { getConstraintDates, isExemptFromDuty, isMissingValidRange } from './rules';
 import { assignmentEnd, buildDutySlots, isGraceForStart, rangesOverlap } from './slots';
 import { newId, round2 } from './utils';
 
@@ -62,6 +62,7 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
 
   const fits = (soldier: Soldier, start: string, end: string, duty: DutyType): boolean => {
     if (isExemptFromDuty(soldier, duty)) return false;
+    if (isMissingValidRange(soldier, duty)) return false;
     if (getConstraintDates(data.constraints, soldier.id, start, end).length > 0) return false;
 
     const existing = rangesBySoldier.get(soldier.id) ?? [];

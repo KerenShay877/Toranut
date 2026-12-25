@@ -38,6 +38,7 @@ export default function NewSoldiersTab({ data, onChange, notify }: Props) {
       points: data.settings.pointsBaseline,
       personalNumber,
       password: personalNumber,
+      hasValidRange: false,
       exemptions: [],
       exemptionRequest: emptyRequest(),
       serviceRequest: emptyRequest(),
@@ -127,6 +128,7 @@ export default function NewSoldiersTab({ data, onChange, notify }: Props) {
                   <th className="px-4 py-3 font-medium">סוף תקופת חסד</th>
                   <th className="px-4 py-3 font-medium">נותר</th>
                   <th className="px-4 py-3 font-medium">ניקוד</th>
+                  <th className="px-4 py-3 font-medium">מטווח בתוקף</th>
                   <th className="px-4 py-3 font-medium">פטורים</th>
                   <th className="px-4 py-3 font-medium"></th>
                 </tr>
@@ -152,6 +154,13 @@ export default function NewSoldiersTab({ data, onChange, notify }: Props) {
                       </td>
                       <td className="px-4 py-3 font-semibold text-indigo-700 dark:text-indigo-300">
                         {soldier.points}
+                      </td>
+                      <td className="px-4 py-3">
+                        {soldier.hasValidRange ? (
+                          <Badge tone="success">🎯 בתוקף</Badge>
+                        ) : (
+                          <Badge tone="hard">אין</Badge>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">

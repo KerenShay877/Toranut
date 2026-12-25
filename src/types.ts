@@ -26,6 +26,8 @@ export interface DutyType {
   isNightOrMultiDay: boolean;
   /** Exemptions that make a soldier ineligible for this duty. */
   blockedByExemptions: ExemptionTag[];
+  /** Weapon-carrying duty: only soldiers with a valid shooting range may take it. */
+  requiresValidRange: boolean;
   isActive: boolean;
   /** Calendar chip color. */
   color: DutyColor;
@@ -83,6 +85,8 @@ export interface Soldier {
   personalNumber: string;
   /** Login password. Stored locally only; there is no server. */
   password: string;
+  /** Whether the soldier's shooting range qualification is currently valid. */
+  hasValidRange: boolean;
   exemptions: ExemptionTag[];
   /** What the soldier asks for; the admin sets `exemptions` after reviewing. */
   exemptionRequest: SoldierRequest;

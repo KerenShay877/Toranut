@@ -304,6 +304,26 @@ export default function SoldierModal({
         </div>
 
         <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              className="mt-1 accent-indigo-600"
+              checked={editing.hasValidRange}
+              onChange={(event) =>
+                setEditing({ ...editing, hasValidRange: event.target.checked })
+              }
+            />
+            <span>
+              <span className="block font-semibold">מטווח בתוקף</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                חייל בלי מטווח בתוקף לא ישובץ לתורנויות נושאות נשק (ליווי קבלנים,
+                הגנ&quot;ש).
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
           <Field
             label='תנאי שירות (ת"ש) שנקבעו'
             hint="החייל רואה את הטקסט הזה באזור האישי. מה שהחייל עדכן מופיע למעלה."

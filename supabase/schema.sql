@@ -274,7 +274,7 @@ as $$
   select coalesce(
     (
       select jsonb_build_object(
-        'version', coalesce(data->'version', to_jsonb(8)),
+        'version', coalesce(data->'version', to_jsonb(9)),
         'soldiers', coalesce(
           (
             select jsonb_agg(

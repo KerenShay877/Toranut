@@ -7,7 +7,7 @@
 import { lastDayOfMonth, toMonthKey } from './lib/dates';
 
 export const STORAGE_KEY = 'toranut.data.v1';
-export const DATA_VERSION = 8;
+export const DATA_VERSION = 9;
 
 /**
  * הגנ"ש (settlement defense) is scheduled by its own scheduler, apart from the
@@ -155,6 +155,7 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     pointWeight: 2,
     isNightOrMultiDay: false,
     blockedByExemptions: [...NON_ESCORT, 'NO_PHYSICAL', 'NO_KITCHEN'],
+    requiresValidRange: false,
     isActive: true,
     color: 'amber',
     detailsHe:
@@ -168,6 +169,7 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     pointWeight: 2,
     isNightOrMultiDay: false,
     blockedByExemptions: [...NON_ESCORT],
+    requiresValidRange: false,
     isActive: true,
     color: 'sky',
     detailsHe:
@@ -181,6 +183,7 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     pointWeight: 1,
     isNightOrMultiDay: false,
     blockedByExemptions: [...NON_ESCORT],
+    requiresValidRange: false,
     isActive: true,
     color: 'emerald',
     detailsHe:
@@ -194,6 +197,7 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     pointWeight: 2,
     isNightOrMultiDay: true,
     blockedByExemptions: [...NON_ESCORT, 'NO_NIGHT'],
+    requiresValidRange: false,
     isActive: true,
     color: 'indigo',
     detailsHe:
@@ -207,6 +211,7 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     pointWeight: 5,
     isNightOrMultiDay: false,
     blockedByExemptions: [],
+    requiresValidRange: true,
     isActive: true,
     color: 'violet',
     detailsHe:
@@ -220,6 +225,7 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     pointWeight: 7,
     isNightOrMultiDay: true,
     blockedByExemptions: [...NON_ESCORT, 'NO_GUARD'],
+    requiresValidRange: true,
     isActive: true,
     color: 'rose',
     detailsHe:

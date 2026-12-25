@@ -13,6 +13,11 @@ export function isExemptFromDuty(soldier: Soldier, duty: DutyType): boolean {
   return duty.blockedByExemptions.some((tag) => soldier.exemptions.includes(tag));
 }
 
+/** Weapon duties require a valid shooting range qualification. */
+export function isMissingValidRange(soldier: Soldier, duty: DutyType): boolean {
+  return duty.requiresValidRange && !soldier.hasValidRange;
+}
+
 export function getBlockedExemptionLabels(soldier: Soldier, duty: DutyType): string[] {
   return duty.blockedByExemptions
     .filter((tag) => soldier.exemptions.includes(tag))
@@ -106,6 +111,14 @@ export function getAssignmentWarnings({
     warnings.push({
       code: 'exemption',
       labelHe: `יש פטור: ${labels.join(', ')}`,
+      severity: 'hard',
+    });
+  }
+
+  if (isMissingValidRange(soldier, duty)) {
+    warnings.push({
+      code: 'range',
+      labelHe: 'אין מטווח בתוקף',
       severity: 'hard',
     });
   }
