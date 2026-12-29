@@ -34,8 +34,23 @@ const weekdayDates = (...weekdays: number[]): string[] =>
 
 const constraintsByName = new Map<string, Map<string, string>>();
 
-function addConstraints(fullName: string, dates: string[], reason: string, overwrite = false) {
+const OMER_ZIS_ALIASES = new Set([
+  normalizeSoldierName('עומרי זיס'),
+  normalizeSoldierName('עמרי זיס'),
+]);
+
+/**
+ * The shared roster spells the name `עמרי זיס` while the constraints list used
+ * `עומרי זיס`. Treat both spellings as the same soldier so the constraints and
+ * notes still match whichever spelling is stored in the roster.
+ */
+function soldierNameKey(fullName: string): string {
   const key = normalizeSoldierName(fullName);
+  return OMER_ZIS_ALIASES.has(key) ? normalizeSoldierName('עמרי זיס') : key;
+}
+
+function addConstraints(fullName: string, dates: string[], reason: string, overwrite = false) {
+  const key = soldierNameKey(fullName);
   let byDate = constraintsByName.get(key);
   if (!byDate) {
     byDate = new Map();
@@ -144,7 +159,7 @@ const serviceConditionsByName = new Map<string, string>([
 
 /** Seeded January/February 2027 constraints for a soldier, matched by name. */
 export function seededConstraintsForSoldier(fullName: string): SeededConstraint[] {
-  const byDate = constraintsByName.get(normalizeSoldierName(fullName));
+  const byDate = constraintsByName.get(soldierNameKey(fullName));
   if (!byDate) return [];
   return [...byDate.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -157,5 +172,5 @@ export function seededConstraintsForSoldier(fullName: string): SeededConstraint[
 
 /** Extra service-condition notes supplied with the constraints list. */
 export function seededServiceConditionFor(fullName: string): string | null {
-  return serviceConditionsByName.get(normalizeSoldierName(fullName)) ?? null;
+  return serviceConditionsByName.get(soldierNameKey(fullName)) ?? null;
 }
