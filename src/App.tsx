@@ -106,7 +106,7 @@ const TABS: NavTab[] = [
     roles: ['admin', 'soldier'],
     group: 'main',
   },
-  { id: 'points', labelHe: 'טבלת ניקוד', roles: ['admin', 'soldier', 'guest'], group: 'main' },
+  { id: 'points', labelHe: 'לוח הצדק', roles: ['admin'], group: 'main' },
   { id: 'pointApproval', labelHe: 'אישור ניקוד', roles: ['admin'], group: 'manage' },
   { id: 'scheduleSettings', labelHe: 'דרישות החודש', roles: ['admin'], group: 'manage' },
   { id: 'constraints', labelHe: 'אילוצים', roles: ['admin'], group: 'manage' },
@@ -280,12 +280,21 @@ export default function App() {
           return;
         }
 
-        const server = await loadRemoteData();
+        const loaded = await loadRemoteData();
         if (cancelled) return;
+        const server = loaded.data;
         sessionRef.current = session;
         const adopted = await adoptLocalDataIfServerEmpty(server, session);
         if (cancelled) return;
-        applyServerData(applySession(adopted, session));
+        const resolved = applySession(adopted, session);
+        if (session.role === 'admin' && loaded.migrated) {
+          try {
+            await saveRemoteDocument(resolved);
+          } catch {
+            /* The next admin edit will retry the save. */
+          }
+        }
+        applyServerData(resolved);
         if (session.role === 'admin') void refreshAccounts();
       } catch (error) {
         if (cancelled) return;
@@ -323,8 +332,16 @@ export default function App() {
     setRemoteBusy(true);
     try {
       if (session) {
-        const server = await loadRemoteData();
-        applyServerData(applySession(server, session));
+        const loaded = await loadRemoteData();
+        const resolved = applySession(loaded.data, session);
+        if (session.role === 'admin' && loaded.migrated) {
+          try {
+            await saveRemoteDocument(resolved);
+          } catch {
+            /* The next admin edit will retry the save. */
+          }
+        }
+        applyServerData(resolved);
         if (session.role === 'admin') await refreshAccounts();
       } else {
         applyServerData(await loadGuestData());
@@ -361,10 +378,18 @@ export default function App() {
     setRemoteBusy(true);
     try {
       const session = await signInRemote(username, password);
-      const server = await loadRemoteData();
+      const loaded = await loadRemoteData();
       sessionRef.current = session;
-      const adopted = await adoptLocalDataIfServerEmpty(server, session);
-      applyServerData(applySession(adopted, session));
+      const adopted = await adoptLocalDataIfServerEmpty(loaded.data, session);
+      const resolved = applySession(adopted, session);
+      if (session.role === 'admin' && loaded.migrated) {
+        try {
+          await saveRemoteDocument(resolved);
+        } catch {
+          /* The next admin edit will retry the save. */
+        }
+      }
+      applyServerData(resolved);
       if (session.role === 'admin') await refreshAccounts();
       setTab(session.role === 'soldier' ? 'myarea' : 'schedule');
       setToast(session.role === 'admin' ? 'התחברת כמנהל' : `התחברת, ${username.replace(/\D/g, '')}`);

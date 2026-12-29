@@ -26,6 +26,7 @@ import {
   createDefaultData,
 } from '../constants';
 import { MAX_DOCUMENTS_PER_REQUEST } from '../lib/documents';
+import { REQUIREMENTS_2027_SEED } from '../lib/seedRequirements';
 import { isRemoteEnabled } from '../lib/supabase';
 import { newId } from '../lib/utils';
 
@@ -93,6 +94,39 @@ const REQUIREMENTS_MODEL_VERSION = 3;
 
 /** Version in which every soldier's balance restarted from zero. */
 const POINTS_LEDGER_VERSION = 7;
+
+/** Version that added the January and February 2027 duty requirements. */
+const REQUIREMENTS_SEED_VERSION = 10;
+
+const requirementSignature = (requirement: DutyRequirement): string =>
+  [
+    requirement.month,
+    requirement.dutyTypeId,
+    requirement.startDate,
+    requirement.endDate,
+    requirement.startTime,
+    requirement.endTime,
+    requirement.quota,
+  ].join('|');
+
+/**
+ * Adds the January/February 2027 requirements once when an older document is
+ * upgraded. Existing identical rows (or seeded ids) are kept untouched.
+ */
+function addSeededRequirements(
+  requirements: DutyRequirement[],
+  sourceVersion: number,
+): DutyRequirement[] {
+  if (!(sourceVersion > 0 && sourceVersion < REQUIREMENTS_SEED_VERSION)) return requirements;
+  const existingIds = new Set(requirements.map((requirement) => requirement.id));
+  const existingSignatures = new Set(requirements.map(requirementSignature));
+  const additions = REQUIREMENTS_2027_SEED.filter(
+    (requirement) =>
+      !existingIds.has(requirement.id) &&
+      !existingSignatures.has(requirementSignature(requirement)),
+  ).map((requirement) => ({ ...requirement }));
+  return additions.length > 0 ? [...requirements, ...additions] : requirements;
+}
 
 /**
  * One-time reset of the points ledger: old balances and month approvals are
@@ -347,6 +381,7 @@ export function normalizeData(input: unknown): AppData {
   if (!input || typeof input !== 'object') return fallback;
 
   const raw = input as Partial<AppData>;
+  const sourceVersion = typeof raw.version === 'number' ? raw.version : 0;
 
   const soldiers = Array.isArray(raw.soldiers)
     ? (raw.soldiers as Partial<Soldier>[]).map(normalizeSoldier)
@@ -376,6 +411,7 @@ export function normalizeData(input: unknown): AppData {
       if (requirement) requirements.push(requirement);
     }
   }
+  const seededRequirements = addSeededRequirements(requirements, sourceVersion);
 
   const rangeEvents: RangeEvent[] = [];
   if (Array.isArray(raw.rangeEvents)) {
@@ -387,7 +423,6 @@ export function normalizeData(input: unknown): AppData {
   rangeEvents.sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   const schedules: Record<string, MonthSchedule> = {};
-  const sourceVersion = typeof raw.version === 'number' ? raw.version : 0;
   if (raw.schedules && typeof raw.schedules === 'object') {
     for (const [key, value] of Object.entries(raw.schedules)) {
       if (!isMonth(key) || !value || typeof value !== 'object') continue;
@@ -451,7 +486,7 @@ export function normalizeData(input: unknown): AppData {
         soldiers: soldiersWithAccounts,
         dutyTypes,
         constraints,
-        requirements,
+        requirements: seededRequirements,
         rangeEvents,
         schedules,
         settings: {

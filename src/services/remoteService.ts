@@ -1,3 +1,4 @@
+import { DATA_VERSION } from '../constants';
 import { emailForUsername, isRemoteEnabled, supabase } from '../lib/supabase';
 import type {
   AppData,
@@ -93,8 +94,14 @@ export async function signOutRemote(): Promise<void> {
   await client().auth.signOut();
 }
 
+export interface RemoteLoadResult {
+  data: AppData;
+  /** True when an older stored document was upgraded and should be written back. */
+  migrated: boolean;
+}
+
 /** The shared document, with every soldier's own submission merged in. */
-export async function loadRemoteData(): Promise<AppData> {
+export async function loadRemoteData(): Promise<RemoteLoadResult> {
   const { data, error } = await client()
     .from('app_state')
     .select('data')
@@ -103,9 +110,16 @@ export async function loadRemoteData(): Promise<AppData> {
   if (error) throw new Error(describeError(error));
 
   const document = (data as { data?: unknown } | null)?.data;
+  const rawVersion =
+    document && typeof document === 'object' && 'version' in document
+      ? Number((document as { version?: unknown }).version)
+      : 0;
   const base = document && Object.keys(document).length > 0 ? normalizeData(document) : normalizeData({});
   const submissions = await loadSubmissions();
-  return mergeSubmissions(base, submissions);
+  return {
+    data: mergeSubmissions(base, submissions),
+    migrated: rawVersion > 0 && rawVersion < DATA_VERSION,
+  };
 }
 
 export async function loadSubmissions(): Promise<SoldierSubmission[]> {

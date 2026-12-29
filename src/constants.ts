@@ -7,7 +7,7 @@
 import { lastDayOfMonth, toMonthKey } from './lib/dates';
 
 export const STORAGE_KEY = 'toranut.data.v1';
-export const DATA_VERSION = 9;
+export const DATA_VERSION = 10;
 
 /**
  * הגנ"ש (settlement defense) is scheduled by its own scheduler, apart from the

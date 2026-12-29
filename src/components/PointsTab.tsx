@@ -9,9 +9,8 @@ interface Props {
 }
 
 /**
- * The public fairness table: the points each active soldier carries. It is
- * read-only for everyone, and the admin adds points from the separate approval
- * screen.
+ * The fairness board (לוח הצדק): the points each active soldier carries.
+ * Admin-only for now; the admin adds points from the separate approval screen.
  */
 export default function PointsTab({ data }: Props) {
   const rows = useMemo(
@@ -35,7 +34,7 @@ export default function PointsTab({ data }: Props) {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">טבלת ניקוד</h2>
+      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">לוח הצדק</h2>
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
