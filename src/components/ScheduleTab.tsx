@@ -353,13 +353,10 @@ export default function ScheduleTab({
               const selected = date === activeDate;
               const dayAssignments = assignmentsByDate.get(date) ?? [];
               return (
-                <button
+                <div
                   key={date}
-                  type="button"
                   onClick={() => setPickedDate(date)}
-                  aria-pressed={selected}
-                  aria-label={`${formatHebrewDate(date)} · ${dayAssignments.length} תורנויות`}
-                  className={`flex min-h-[3.6rem] flex-col items-stretch gap-1 p-1 text-center transition ${
+                  className={`flex min-h-[3.6rem] cursor-pointer flex-col items-stretch gap-1 p-1 text-center transition ${
                     weekend
                       ? 'bg-amber-50/70 dark:bg-amber-400/[0.06]'
                       : 'bg-white dark:bg-slate-900'
@@ -369,35 +366,48 @@ export default function ScheduleTab({
                       : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
-                  <span
-                    className={`mx-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ${
-                      isToday
-                        ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                        : weekend
-                          ? 'text-amber-700 dark:text-amber-300'
-                          : 'text-slate-600 dark:text-slate-300'
-                    }`}
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setPickedDate(date);
+                    }}
+                    aria-pressed={selected}
+                    aria-label={`${formatHebrewDate(date)} · ${dayAssignments.length} תורנויות`}
+                    className="mx-auto rounded-full"
                   >
-                    {Number(date.slice(-2))}
-                  </span>
-                  <span className="mt-0.5 flex flex-col items-stretch gap-[2px]">
-                    {dayAssignments.slice(0, 3).map((assignment) => {
+                    <span
+                      className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ${
+                        isToday
+                          ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                          : weekend
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {Number(date.slice(-2))}
+                    </span>
+                  </button>
+                  <div className="mt-0.5 flex flex-col items-stretch gap-1">
+                    {dayAssignments.map((assignment) => {
                       const duty = dutyById.get(assignment.dutyTypeId);
                       if (!duty) return null;
+                      const soldier = assignment.soldierId
+                        ? soldierById.get(assignment.soldierId)
+                        : undefined;
                       return (
-                        <span
-                          key={`${assignment.id}-${date}`}
-                          className={`block h-1 w-full rounded-full ${DUTY_COLORS[duty.color].dot}`}
+                        <CalendarEntry
+                          key={`${assignment.id}-${date}-grid`}
+                          assignment={assignment}
+                          duty={duty}
+                          soldier={soldier}
+                          onOpen={() => setCardId(assignment.id)}
+                          compact
                         />
                       );
                     })}
-                    {dayAssignments.length > 3 && (
-                      <span className="text-[9px] font-bold leading-none text-slate-500 dark:text-slate-400">
-                        +{dayAssignments.length - 3}
-                      </span>
-                    )}
-                  </span>
-                </button>
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -557,11 +567,13 @@ function CalendarEntry({
   duty,
   soldier,
   onOpen,
+  compact = false,
 }: {
   assignment: Assignment;
   duty: DutyType;
   soldier: Soldier | undefined;
   onOpen: () => void;
+  compact?: boolean;
 }) {
   const colors = DUTY_COLORS[duty.color];
   const end = assignmentEnd(assignment);
@@ -573,13 +585,34 @@ function CalendarEntry({
   const shell = (content: React.ReactNode, className: string, title: string) => (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen();
+      }}
       title={title}
       className={`${className} cursor-pointer transition hover:shadow-md`}
     >
       {content}
     </button>
   );
+
+  if (compact) {
+    return shell(
+      <>
+        <span className="line-clamp-2 text-[10px] font-bold leading-[12px]">
+          {duty.nameHe}
+        </span>
+        <span className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-[11px]">
+          {soldier ? `${soldier.fullName}${grace ? ' 🌱' : ''}` : ''}
+          {assignment.isManualOverride && <span className="opacity-70"> ✎</span>}
+        </span>
+      </>,
+      `block w-full rounded-md border px-1 py-0.5 text-right shadow-sm ${colors.chip}`,
+      `${duty.nameHe} · ${formatDateRange(assignment.date, end)} · ${hours} · ${
+        soldier?.fullName ?? ''
+      }${grace ? ' · חייל חדש' : ''}`,
+    );
+  }
 
   return shell(
     <>
