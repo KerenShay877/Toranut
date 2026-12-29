@@ -118,8 +118,8 @@ export function getAssignmentWarnings({
   if (isMissingValidRange(soldier, duty)) {
     warnings.push({
       code: 'range',
-      labelHe: 'אין מטווח בתוקף',
-      severity: 'hard',
+      labelHe: 'אין מטווח בתוקף (אזהרה בלבד)',
+      severity: 'soft',
     });
   }
 
@@ -147,10 +147,10 @@ export function getAssignmentWarnings({
     const previousWasNight = data.dutyTypes.some(
       (candidate) => previousDutyIds.has(candidate.id) && candidate.isNightOrMultiDay,
     );
-    if (previousWasNight && !duty.isNightOrMultiDay) {
+    if (previousWasNight) {
       warnings.push({
         code: 'night-rest',
-        labelHe: 'תורנות לילה ביום הקודם — אין מנוחה מספקת',
+        labelHe: 'תורנות מחייבת מנוחה ביום הקודם — אין מנוחה מספקת',
         severity: 'hard',
       });
     }
@@ -159,7 +159,15 @@ export function getAssignmentWarnings({
   const nextDate = shiftDate(end, 1);
   const next = mine.filter((assignment) => assignment.date === nextDate);
   if (next.length > 0) {
-    warnings.push({ code: 'next-day', labelHe: 'משובץ ביום שאחרי', severity: 'info' });
+    if (duty.isNightOrMultiDay) {
+      warnings.push({
+        code: 'night-rest-next',
+        labelHe: 'תורנות מחייבת מנוחה — אין יום מנוחה ביום שאחרי',
+        severity: 'hard',
+      });
+    } else {
+      warnings.push({ code: 'next-day', labelHe: 'משובץ ביום שאחרי', severity: 'info' });
+    }
   }
 
   return warnings;

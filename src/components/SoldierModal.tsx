@@ -328,8 +328,8 @@ export default function SoldierModal({
             <span>
               <span className="block font-semibold">מטווח בתוקף</span>
               <span className="block text-xs text-slate-500 dark:text-slate-400">
-                חייל בלי מטווח בתוקף לא ישובץ לתורנויות נושאות נשק (ליווי קבלנים,
-                הגנ&quot;ש).
+                סטטוס מטווח מוצג כאזהרה בלבד; כרגע השיבוץ אינו חוסם חייל בלי מטווח
+                בתוקף בתורנויות נושאות נשק (ליווי קבלנים, הגנ&quot;ש).
               </span>
             </span>
           </label>

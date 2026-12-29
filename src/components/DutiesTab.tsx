@@ -243,7 +243,7 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
                       updateDuty(duty.id, { requiresValidRange: event.target.checked })
                     }
                   />
-                  נושאת נשק — דורשת מטווח בתוקף
+                  נושאת נשק — דורשת מטווח בתוקף (אזהרה בלבד)
                 </label>
                 {duty.requiresValidRange && <Badge tone="soft">🎯 מטווח בתוקף</Badge>}
                 <Badge tone="info">

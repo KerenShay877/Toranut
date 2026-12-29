@@ -1,6 +1,6 @@
 import type { AppData, Assignment, DutyType, Soldier } from '../types';
 import { shiftDate } from './dates';
-import { getConstraintDates, isExemptFromDuty, isMissingValidRange } from './rules';
+import { getConstraintDates, isExemptFromDuty } from './rules';
 import { assignmentEnd, buildDutySlots, isGraceForStart, rangesOverlap } from './slots';
 import { newId, round2 } from './utils';
 
@@ -26,7 +26,15 @@ interface SoldierRange {
  *  - no blocking exemption for the duty
  *  - no overlapping assignment (same day or overlapping block), including
  *    assignments in neighbouring months' schedules
- *  - no consecutive assignments (configurable) and no duty right after a night duty
+ *  - no consecutive assignments (configurable) and a full rest day after a
+ *    night / rest-requiring duty
+ *
+ * A soldier may appear more than once in the same month as long as every
+ * assignment still satisfies all hard rules, including the rest gap.
+ *
+ * `hasValidRange` is intentionally not checked here while range statuses are
+ * not maintained in the system; weapon duties choose randomly among the
+ * eligible soldiers instead. The admin can swap manually if needed.
  *
  * New soldiers (still in their grace period) are only used when no regular
  * soldier can take the slot. They are then marked with a note.
@@ -62,7 +70,6 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
 
   const fits = (soldier: Soldier, start: string, end: string, duty: DutyType): boolean => {
     if (isExemptFromDuty(soldier, duty)) return false;
-    if (isMissingValidRange(soldier, duty)) return false;
     if (getConstraintDates(data.constraints, soldier.id, start, end).length > 0) return false;
 
     const existing = rangesBySoldier.get(soldier.id) ?? [];
@@ -81,10 +88,12 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
       return false;
     }
 
+    // A night / rest-requiring duty blocks the day it ends (the rest day).
     const previousWasNight = adjacentBefore.some(
       (range) => dutyById.get(range.dutyTypeId)?.isNightOrMultiDay,
     );
-    if (previousWasNight && !duty.isNightOrMultiDay) return false;
+    if (previousWasNight) return false;
+    if (duty.isNightOrMultiDay && adjacentAfter.length > 0) return false;
 
     return true;
   };
@@ -97,6 +106,11 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
 
   const pickBest = (pool: Soldier[], duty: DutyType): Soldier | null => {
     if (pool.length === 0) return null;
+    if (duty.requiresValidRange) {
+      // Range statuses are not maintained yet, so do not treat them as a
+      // preference either: pick any eligible soldier at random.
+      return pool[Math.floor(Math.random() * pool.length)]!;
+    }
     return pool
       .map((soldier) => ({ soldier, score: scoreFor(soldier, duty) }))
       .sort(

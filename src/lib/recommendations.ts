@@ -20,7 +20,8 @@ export interface ReplacementCandidate {
  * Ranks every soldier for replacing the soldier currently on one assignment.
  * Fully eligible regular soldiers come first (lowest total points first), then
  * grace-period soldiers, then everyone with a hard conflict (constraint,
- * exemption, missing valid range, overlap, rest rule or inactivity).
+ * exemption, overlap, rest rule or inactivity). Missing range is only a soft
+ * warning for now because range statuses are not maintained in the system.
  */
 export function getReplacementCandidates({
   data,
