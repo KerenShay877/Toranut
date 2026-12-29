@@ -26,9 +26,15 @@ import {
   createDefaultData,
 } from '../constants';
 import { MAX_DOCUMENTS_PER_REQUEST } from '../lib/documents';
+import {
+  SEEDED_NEW_SOLDIERS,
+  SEED_CONSTRAINTS_CUTOFF,
+  seededConstraintsForSoldier,
+  seededServiceConditionFor,
+} from '../lib/seedConstraints';
 import { REQUIREMENTS_2027_SEED } from '../lib/seedRequirements';
 import { isRemoteEnabled } from '../lib/supabase';
-import { newId } from '../lib/utils';
+import { newId, normalizeSoldierName } from '../lib/utils';
 
 /** Personal numbers for soldiers that predate accounts. */
 const FIRST_GENERATED_PERSONAL_NUMBER = 6000001;
@@ -98,6 +104,9 @@ const POINTS_LEDGER_VERSION = 7;
 /** Version that added the January and February 2027 duty requirements. */
 const REQUIREMENTS_SEED_VERSION = 10;
 
+/** Version that added the January/February 2027 constraints and missing soldier. */
+const CONSTRAINT_SEED_VERSION = 11;
+
 const requirementSignature = (requirement: DutyRequirement): string =>
   [
     requirement.month,
@@ -126,6 +135,74 @@ function addSeededRequirements(
       !existingSignatures.has(requirementSignature(requirement)),
   ).map((requirement) => ({ ...requirement }));
   return additions.length > 0 ? [...requirements, ...additions] : requirements;
+}
+
+/**
+ * Adds the soldiers and service-condition notes that came with the January/
+ * February 2027 constraints list. Runs once on documents older than v11.
+ */
+function addSeededRosterDetails(soldiers: Soldier[], sourceVersion: number): Soldier[] {
+  if (!(sourceVersion > 0 && sourceVersion < CONSTRAINT_SEED_VERSION)) return soldiers;
+
+  const knownNames = new Set(soldiers.map((soldier) => normalizeSoldierName(soldier.fullName)));
+  const additions: Soldier[] = [];
+  for (const seed of SEEDED_NEW_SOLDIERS) {
+    if (knownNames.has(normalizeSoldierName(seed.fullName))) continue;
+    additions.push({
+      id: seed.id,
+      fullName: seed.fullName,
+      isActive: true,
+      points: DEFAULT_SETTINGS.pointsBaseline,
+      personalNumber: '',
+      password: '',
+      hasValidRange: false,
+      exemptions: [],
+      exemptionRequest: { text: '', documents: [], updatedAt: null },
+      serviceRequest: { text: '', documents: [], updatedAt: null },
+      serviceConditions: '',
+      preferences: {},
+      createdAt: seed.createdAt,
+      graceUntil: null,
+    });
+    knownNames.add(normalizeSoldierName(seed.fullName));
+  }
+
+  return [...soldiers, ...additions].map((soldier) => {
+    const note = seededServiceConditionFor(soldier.fullName);
+    if (!note) return soldier;
+    const current = soldier.serviceConditions.trim();
+    if (current.includes(note)) return soldier;
+    return {
+      ...soldier,
+      serviceConditions: current ? `${current}\n${note}` : note,
+    };
+  });
+}
+
+/**
+ * One-time local-mode merge of the seeded constraints. In server mode the
+ * constraints belong to `soldier_submissions`, so they are merged per viewer
+ * in `applySeededConstraints` instead of being written into the shared doc.
+ */
+function addLocalSeededConstraints(
+  constraints: MonthlyConstraint[],
+  soldiers: Soldier[],
+  sourceVersion: number,
+): MonthlyConstraint[] {
+  if (isRemoteEnabled) return constraints;
+  if (!(sourceVersion > 0 && sourceVersion < CONSTRAINT_SEED_VERSION)) return constraints;
+
+  const result = [...constraints];
+  const seen = new Set(constraints.map((item) => `${item.soldierId}|${item.date}`));
+  for (const soldier of soldiers) {
+    for (const seed of seededConstraintsForSoldier(soldier.fullName)) {
+      const key = `${soldier.id}|${seed.date}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push({ ...seed, soldierId: soldier.id });
+    }
+  }
+  return result;
 }
 
 /**
@@ -440,10 +517,17 @@ export function normalizeData(input: unknown): AppData {
       : {};
   const adminDigits = String(rawSettings.adminPersonalNumber ?? '').replace(/\D/g, '');
 
+  const soldiersWithDetails = addSeededRosterDetails(soldiers, sourceVersion);
+  const constraintsWithSeeds = addLocalSeededConstraints(
+    constraints,
+    soldiersWithDetails,
+    sourceVersion,
+  );
+
   // Accounts: every soldier gets a personal number and a password.
-  const usedNumbers = new Set(soldiers.map((soldier) => soldier.personalNumber));
+  const usedNumbers = new Set(soldiersWithDetails.map((soldier) => soldier.personalNumber));
   let nextNumber = FIRST_GENERATED_PERSONAL_NUMBER;
-  const soldiersWithAccounts = soldiers.map((soldier) => {
+  const soldiersWithAccounts = soldiersWithDetails.map((soldier) => {
     let personalNumber = soldier.personalNumber;
     if (!personalNumber) {
       while (usedNumbers.has(String(nextNumber))) nextNumber += 1;
@@ -485,7 +569,7 @@ export function normalizeData(input: unknown): AppData {
         version: DATA_VERSION,
         soldiers: soldiersWithAccounts,
         dutyTypes,
-        constraints,
+        constraints: constraintsWithSeeds,
         requirements: seededRequirements,
         rangeEvents,
         schedules,
@@ -623,6 +707,7 @@ export interface SubmissionInput {
   constraints: unknown;
   exemptionRequest: unknown;
   serviceRequest: unknown;
+  updatedAt?: unknown;
 }
 
 export function normalizeSubmission(input: SubmissionInput): SoldierSubmission | null {
@@ -644,6 +729,7 @@ export function normalizeSubmission(input: SubmissionInput): SoldierSubmission |
     constraints,
     exemptionRequest: normalizeRequest(input.exemptionRequest),
     serviceRequest: normalizeRequest(input.serviceRequest),
+    updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : null,
   };
 }
 
@@ -666,5 +752,59 @@ export function mergeSubmissions(data: AppData, submissions: SoldierSubmission[]
   });
   const constraints = submissions.flatMap((item) => item.constraints);
   return { ...data, soldiers, constraints };
+}
+
+export interface ConstraintSeedViewer {
+  role: 'admin' | 'soldier';
+  soldierId?: string | null;
+  personalNumber?: string;
+}
+
+/**
+ * Merges the admin-entered January/February 2027 constraints into the viewer's
+ * copy without ever putting other soldiers' constraints in a soldier's data.
+ * A submission row updated after the seed cutoff is treated as authoritative,
+ * so a soldier's later edits (including removals) are preserved.
+ */
+export function applySeededConstraints(
+  data: AppData,
+  submissions: SoldierSubmission[],
+  viewer: ConstraintSeedViewer | null,
+): AppData {
+  if (!viewer) return data;
+  const allowedIds = new Set<string>();
+  if (viewer.role === 'admin') {
+    for (const soldier of data.soldiers) allowedIds.add(soldier.id);
+  } else {
+    const soldierId =
+      viewer.soldierId ??
+      data.soldiers.find((soldier) => soldier.personalNumber === viewer.personalNumber)?.id ??
+      null;
+    if (soldierId) allowedIds.add(soldierId);
+  }
+
+  const submissionBySoldier = new Map(submissions.map((item) => [item.soldierId, item]));
+  const constraints: MonthlyConstraint[] = [];
+
+  for (const soldier of data.soldiers) {
+    if (!allowedIds.has(soldier.id)) continue;
+    const submission = submissionBySoldier.get(soldier.id);
+    const updatedAt = submission?.updatedAt ?? null;
+    const includeSeeds = !submission || !updatedAt || updatedAt < SEED_CONSTRAINTS_CUTOFF;
+    const byDate = new Map<string, MonthlyConstraint>();
+    for (const constraint of data.constraints) {
+      if (constraint.soldierId === soldier.id) byDate.set(constraint.date, constraint);
+    }
+    if (includeSeeds) {
+      for (const seed of seededConstraintsForSoldier(soldier.fullName)) {
+        if (!byDate.has(seed.date)) {
+          byDate.set(seed.date, { ...seed, soldierId: soldier.id });
+        }
+      }
+    }
+    constraints.push(...byDate.values());
+  }
+
+  return { ...data, constraints };
 }
 

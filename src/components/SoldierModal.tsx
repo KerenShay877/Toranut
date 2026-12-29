@@ -5,6 +5,7 @@ import { formatHebrewDate } from '../lib/dates';
 import { documentSizeLabel, openDocument } from '../lib/documents';
 import { isInGrace } from '../lib/slots';
 import { isRemoteEnabled } from '../lib/supabase';
+import { normalizeSoldierName } from '../lib/utils';
 import { Badge, Button, Field, Modal, inputClass } from './ui';
 
 /** Read-only view of a request the soldier filed from his own area. */
@@ -78,8 +79,19 @@ export default function SoldierModal({
   const [error, setError] = useState('');
 
   const save = () => {
-    if (!editing.fullName.trim()) {
+    const fullName = editing.fullName.trim().replace(/\s+/g, ' ');
+    if (!fullName) {
       setError('יש להזין שם חייל');
+      return;
+    }
+    if (
+      data.soldiers.some(
+        (item) =>
+          item.id !== editing.id &&
+          normalizeSoldierName(item.fullName) === normalizeSoldierName(fullName),
+      )
+    ) {
+      setError('כבר קיים חייל בשם הזה');
       return;
     }
     const personalNumber = editing.personalNumber.replace(/\D/g, '');
@@ -101,7 +113,7 @@ export default function SoldierModal({
     }
     onSave({
       ...editing,
-      fullName: editing.fullName.trim(),
+      fullName,
       personalNumber,
       // With a shared server the password lives in Supabase Auth only.
       password: isRemoteEnabled ? '' : editing.password.trim(),

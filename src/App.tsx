@@ -280,7 +280,7 @@ export default function App() {
           return;
         }
 
-        const loaded = await loadRemoteData();
+        const loaded = await loadRemoteData(session);
         if (cancelled) return;
         const server = loaded.data;
         sessionRef.current = session;
@@ -332,7 +332,7 @@ export default function App() {
     setRemoteBusy(true);
     try {
       if (session) {
-        const loaded = await loadRemoteData();
+        const loaded = await loadRemoteData(session);
         const resolved = applySession(loaded.data, session);
         if (session.role === 'admin' && loaded.migrated) {
           try {
@@ -378,7 +378,7 @@ export default function App() {
     setRemoteBusy(true);
     try {
       const session = await signInRemote(username, password);
-      const loaded = await loadRemoteData();
+      const loaded = await loadRemoteData(session);
       sessionRef.current = session;
       const adopted = await adoptLocalDataIfServerEmpty(loaded.data, session);
       const resolved = applySession(adopted, session);

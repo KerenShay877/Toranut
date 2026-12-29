@@ -8,11 +8,13 @@ import type {
   SoldierSubmission,
 } from '../types';
 import {
+  applySeededConstraints,
   mergeSubmissions,
   normalizeData,
   normalizeSubmission,
   stripForSharedState,
 } from './storageService';
+import type { ConstraintSeedViewer } from './storageService';
 
 /** Who is signed in on the shared server, according to `profiles`. */
 export interface RemoteSession {
@@ -101,7 +103,9 @@ export interface RemoteLoadResult {
 }
 
 /** The shared document, with every soldier's own submission merged in. */
-export async function loadRemoteData(): Promise<RemoteLoadResult> {
+export async function loadRemoteData(
+  viewer?: ConstraintSeedViewer | null,
+): Promise<RemoteLoadResult> {
   const { data, error } = await client()
     .from('app_state')
     .select('data')
@@ -116,8 +120,9 @@ export async function loadRemoteData(): Promise<RemoteLoadResult> {
       : 0;
   const base = document && Object.keys(document).length > 0 ? normalizeData(document) : normalizeData({});
   const submissions = await loadSubmissions();
+  const merged = mergeSubmissions(base, submissions);
   return {
-    data: mergeSubmissions(base, submissions),
+    data: applySeededConstraints(merged, submissions, viewer ?? null),
     migrated: rawVersion > 0 && rawVersion < DATA_VERSION,
   };
 }
@@ -125,13 +130,14 @@ export async function loadRemoteData(): Promise<RemoteLoadResult> {
 export async function loadSubmissions(): Promise<SoldierSubmission[]> {
   const { data, error } = await client()
     .from('soldier_submissions')
-    .select('soldier_id, constraints, exemption_request, service_request');
+    .select('soldier_id, constraints, exemption_request, service_request, updated_at');
   if (error) throw new Error(describeError(error));
   const rows = (data ?? []) as Array<{
     soldier_id: string | null;
     constraints: unknown;
     exemption_request: unknown;
     service_request: unknown;
+    updated_at?: string | null;
   }>;
   return rows
     .map((row) =>
@@ -141,6 +147,7 @@ export async function loadSubmissions(): Promise<SoldierSubmission[]> {
             constraints: row.constraints,
             exemptionRequest: row.exemption_request,
             serviceRequest: row.service_request,
+            updatedAt: row.updated_at,
           })
         : null,
     )

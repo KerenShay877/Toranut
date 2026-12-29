@@ -200,6 +200,8 @@ export interface SoldierSubmission {
   constraints: MonthlyConstraint[];
   exemptionRequest: SoldierRequest;
   serviceRequest: SoldierRequest;
+  /** Server row timestamp, used to avoid re-adding constraints the soldier edited. */
+  updatedAt?: string | null;
 }
 
 /** A login that exists on the shared server, mapped to its roster row. */
