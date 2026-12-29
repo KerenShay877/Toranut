@@ -431,7 +431,6 @@ export default function ScheduleTab({
                       assignment={assignment}
                       duty={duty}
                       soldier={soldier}
-                      date={activeDate}
                       onOpen={() => setCardId(assignment.id)}
                     />
                   );
@@ -508,7 +507,6 @@ export default function ScheduleTab({
                           assignment={assignment}
                           duty={duty}
                           soldier={soldier}
-                          date={date}
                           onOpen={() => setCardId(assignment.id)}
                         />
                       );
@@ -558,19 +556,16 @@ function CalendarEntry({
   assignment,
   duty,
   soldier,
-  date,
   onOpen,
 }: {
   assignment: Assignment;
   duty: DutyType;
   soldier: Soldier | undefined;
-  date: string;
   onOpen: () => void;
 }) {
   const colors = DUTY_COLORS[duty.color];
   const end = assignmentEnd(assignment);
   const length = assignmentLength(assignment);
-  const isStart = date === assignment.date;
   const grace = Boolean(soldier && isGraceForStart(soldier, assignment.date));
   const hours = assignmentHours(assignment, duty);
 
@@ -585,17 +580,6 @@ function CalendarEntry({
       {content}
     </button>
   );
-
-  if (!isStart) {
-    return shell(
-      <>
-        <span aria-hidden="true">↳</span>
-        <span className="truncate">{soldier?.fullName ?? ''}</span>
-      </>,
-      `flex w-full items-center gap-1 truncate rounded border px-1.5 py-0.5 text-right text-[11px] font-medium leading-4 opacity-80 ${colors.chip}`,
-      `${duty.nameHe} · ${formatDateRange(assignment.date, end)} · ${soldier?.fullName ?? ''}`,
-    );
-  }
 
   return shell(
     <>
