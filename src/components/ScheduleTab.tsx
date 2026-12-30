@@ -1129,17 +1129,19 @@ function DutyCardModal({
                 {length > 1 ? 'בלוק רצוף' : 'תורנות יומית'}
               </dd>
             </div>
-            <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">ניקוד לתורנות</dt>
-              <dd className="font-medium text-slate-800 dark:text-slate-100">
-                {formatPoints(getAssignmentPoints(assignment, duty))}
-                {getAssignmentPoints(assignment, duty) !== duty.pointWeight && (
-                  <span className="ms-1 text-xs font-normal text-amber-700 dark:text-amber-300">
-                    ×1.5 סופש
-                  </span>
-                )}
-              </dd>
-            </div>
+            {canEdit && (
+              <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+                <dt className="text-xs text-slate-500 dark:text-slate-400">ניקוד לתורנות</dt>
+                <dd className="font-medium text-slate-800 dark:text-slate-100">
+                  {formatPoints(getAssignmentPoints(assignment, duty))}
+                  {getAssignmentPoints(assignment, duty) !== duty.pointWeight && (
+                    <span className="ms-1 text-xs font-normal text-amber-700 dark:text-amber-300">
+                      ×1.5 סופש
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
             <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
               <dt className="text-xs text-slate-500 dark:text-slate-400">סטטוס</dt>
               <dd className="font-medium text-slate-800 dark:text-slate-100">
