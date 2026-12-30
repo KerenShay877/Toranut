@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import type { AppData, SoldierAccount, UserRole } from './types';
-import { todayKey, toMonthKey } from './lib/dates';
+import { todayKey } from './lib/dates';
 import { isInGrace } from './lib/slots';
 import { authenticate } from './lib/auth';
 import { isRemoteEnabled, remoteKeyProblem } from './lib/supabase';
@@ -43,7 +43,7 @@ import MyAreaTab from './components/MyAreaTab';
 import RangesTab from './components/RangesTab';
 import UsersTab from './components/UsersTab';
 import LoginTab from './components/LoginTab';
-import MonthPicker from './components/MonthPicker';
+import MonthPicker, { defaultCalendarMonth } from './components/MonthPicker';
 import NavTabs from './components/NavTabs';
 import type { NavTab } from './components/NavTabs';
 import { IconButton, Menu } from './components/ui';
@@ -160,7 +160,7 @@ export default function App() {
     isRemoteEnabled ? createDefaultData() : loadData(),
   );
   const [tab, setTab] = useState<TabId>('schedule');
-  const [month, setMonth] = useState<string>(() => toMonthKey(new Date()));
+  const [month, setMonth] = useState<string>(() => defaultCalendarMonth());
   const [toast, setToast] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<SoldierAccount[]>([]);
   const [remoteReady, setRemoteReady] = useState(!isRemoteEnabled);

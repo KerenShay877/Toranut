@@ -1,4 +1,20 @@
-import { HEBREW_MONTHS, addMonth, pad2, toMonthKey } from '../lib/dates';
+import { HEBREW_MONTHS, pad2, toMonthKey } from '../lib/dates';
+
+/** Months currently offered by the calendar: January–June 2027. */
+export const CALENDAR_MONTHS = [
+  '2027-01',
+  '2027-02',
+  '2027-03',
+  '2027-04',
+  '2027-05',
+  '2027-06',
+];
+
+/** Default month to show: the current month when offered, otherwise the first available. */
+export function defaultCalendarMonth(): string {
+  const current = toMonthKey(new Date());
+  return CALENDAR_MONTHS.includes(current) ? current : CALENDAR_MONTHS[0]!;
+}
 
 interface Props {
   month: string;
@@ -33,30 +49,12 @@ function Chevron({ direction }: { direction: 'left' | 'right' }) {
 }
 
 /**
- * Months the app may show: the previous month (so last month's points can still
- * be reviewed), the current month, and the whole next year. Older months are
- * history nobody needs and are hidden.
- */
-function allowedMonths(): string[] {
-  const now = new Date();
-  const first = addMonth(toMonthKey(now), -1);
-  const last = `${now.getFullYear() + 1}-12`;
-  const list: string[] = [];
-  let cursor = first;
-  while (cursor <= last && list.length < 36) {
-    list.push(cursor);
-    cursor = addMonth(cursor, 1);
-  }
-  return list;
-}
-
-/**
  * Compact month switcher: tidy previous / next controls around the month and
- * year selects, with a "היום" shortcut that appears only when another month is
- * shown.
+ * year selects, with a "היום" shortcut that appears only when another allowed
+ * month is shown.
  */
 export default function MonthPicker({ month, onChange }: Props) {
-  const months = allowedMonths();
+  const months = CALENDAR_MONTHS;
   const years = Array.from(new Set(months.map((key) => Number(key.slice(0, 4))))).sort(
     (a, b) => b - a,
   );
@@ -148,7 +146,7 @@ export default function MonthPicker({ month, onChange }: Props) {
         </button>
       </div>
 
-      {month !== currentMonth && (
+      {months.includes(currentMonth) && month !== currentMonth && (
         <button
           type="button"
           onClick={() => onChange(currentMonth)}
