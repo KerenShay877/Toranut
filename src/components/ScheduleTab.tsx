@@ -210,7 +210,7 @@ export default function ScheduleTab({
           ? GRACE_ASSIGNMENT_NOTE
           : soldierId
             ? undefined
-            : 'שיבוץ ידני ללא חייל';
+            : 'ללא שיבוץ';
       return {
         ...prev,
         schedules: {
@@ -231,7 +231,7 @@ export default function ScheduleTab({
         },
       };
     });
-    notify(soldierId ? 'השיבוץ עודכן ידנית' : 'המשבצת סומנה כחסרת שיבוץ');
+    notify(soldierId ? 'השיבוץ עודכן' : 'המשבצת סומנה כחסרת שיבוץ');
   };
 
   const updateAssignment = (assignmentId: string, patch: Partial<Assignment>) => {
@@ -604,7 +604,6 @@ function CalendarEntry({
         </span>
         <span className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-[11px]">
           {soldier ? `${soldier.fullName}${grace ? ' 🌱' : ''}` : ''}
-          {assignment.isManualOverride && <span className="opacity-70"> ✎</span>}
         </span>
       </>,
       `block w-full rounded-md border px-1 py-0.5 text-right shadow-sm ${colors.chip}`,
@@ -626,7 +625,6 @@ function CalendarEntry({
       </span>
       <span className="mt-0.5 block truncate text-[13px] font-semibold leading-5">
         {soldier ? `${soldier.fullName}${grace ? ' 🌱' : ''}` : ''}
-        {assignment.isManualOverride && <span className="opacity-70"> ✎</span>}
       </span>
       <span className="flex items-center gap-1 text-[12px] leading-5 opacity-80">
         <span aria-hidden="true">🕒</span>
@@ -718,7 +716,6 @@ function DutyCardModal({
     );
   }
 
-  const statusLabel = assignment.isManualOverride ? 'שיבוץ ידני' : 'שיבוץ אוטומטי';
   const grace = soldier && isGraceForStart(soldier, assignment.date);
 
   const beginEdit = () => {
@@ -944,9 +941,6 @@ function DutyCardModal({
             </span>
           </label>
 
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-400">
-            שינוי תאריך או שעות מסמן את הכרטיס כשיבוץ ידני.
-          </p>
         </div>
       ) : picking ? (
         <div>
@@ -1142,12 +1136,6 @@ function DutyCardModal({
                 </dd>
               </div>
             )}
-            <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">סטטוס</dt>
-              <dd className="font-medium text-slate-800 dark:text-slate-100">
-                {statusLabel}
-              </dd>
-            </div>
           </dl>
 
           <div>
