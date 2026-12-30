@@ -1,5 +1,35 @@
-import type { AppData, MonthSchedule } from '../types';
+import type { AppData, Assignment, DutyType, MonthSchedule } from '../types';
+import { GUARD_DUTY_ID } from '../constants';
+import { eachDate, isWeekendDate } from './dates';
 import { round2 } from './utils';
+
+/** Weekend (Friday / Saturday) duties are worth 1.5× their base weight. */
+export const WEEKEND_POINT_MULTIPLIER = 1.5;
+
+/** True when any day of the assignment is a weekend, excluding הגנ"ש. */
+export function isWeekendDuty(
+  duty: DutyType,
+  start: string,
+  end?: string,
+): boolean {
+  if (duty.id === GUARD_DUTY_ID) return false;
+  return eachDate(start, end ?? start).some((date) => isWeekendDate(date));
+}
+
+/** Points for one duty shift, including the weekend multiplier. */
+export function getDutyPoints(
+  duty: DutyType,
+  start: string,
+  end?: string,
+): number {
+  const multiplier = isWeekendDuty(duty, start, end) ? WEEKEND_POINT_MULTIPLIER : 1;
+  return round2(duty.pointWeight * multiplier);
+}
+
+/** Points a specific assignment awards, including the weekend multiplier. */
+export function getAssignmentPoints(assignment: Assignment, duty: DutyType): number {
+  return getDutyPoints(duty, assignment.date, assignment.endDate ?? assignment.date);
+}
 
 /** Points earned inside one month, per soldier (a block counts once). */
 export function getMonthPoints(
@@ -14,7 +44,7 @@ export function getMonthPoints(
     if (!duty) continue;
     map.set(
       assignment.soldierId,
-      round2((map.get(assignment.soldierId) ?? 0) + duty.pointWeight),
+      round2((map.get(assignment.soldierId) ?? 0) + getAssignmentPoints(assignment, duty)),
     );
   }
   return map;

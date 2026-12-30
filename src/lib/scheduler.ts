@@ -1,5 +1,6 @@
 import type { AppData, Assignment, DutyType, Soldier } from '../types';
 import { shiftDate } from './dates';
+import { getDutyPoints } from './points';
 import { getConstraintDates, isExemptFromDuty } from './rules';
 import { assignmentEnd, buildDutySlots, isGraceForStart, rangesOverlap } from './slots';
 import { newId, round2 } from './utils';
@@ -174,7 +175,9 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
 
     monthlyPoints.set(
       chosen.id,
-      round2((monthlyPoints.get(chosen.id) ?? 0) + duty.pointWeight),
+      round2(
+        (monthlyPoints.get(chosen.id) ?? 0) + getDutyPoints(duty, slot.start, slot.end),
+      ),
     );
     const key = `${chosen.id}|${duty.id}`;
     dutyCounts.set(key, (dutyCounts.get(key) ?? 0) + 1);

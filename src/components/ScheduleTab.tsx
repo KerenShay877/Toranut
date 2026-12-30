@@ -19,7 +19,7 @@ import {
   isGraceForStart,
 } from '../lib/slots';
 import { formatPoints } from '../lib/utils';
-import { getMonthPoints } from '../lib/points';
+import { getAssignmentPoints, getMonthPoints } from '../lib/points';
 import { Badge, Button, Modal, inputClass } from './ui';
 
 const WEEKDAY_LABELS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -1132,7 +1132,12 @@ function DutyCardModal({
             <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
               <dt className="text-xs text-slate-500 dark:text-slate-400">ניקוד לתורנות</dt>
               <dd className="font-medium text-slate-800 dark:text-slate-100">
-                {formatPoints(duty.pointWeight)}
+                {formatPoints(getAssignmentPoints(assignment, duty))}
+                {getAssignmentPoints(assignment, duty) !== duty.pointWeight && (
+                  <span className="ms-1 text-xs font-normal text-amber-700 dark:text-amber-300">
+                    ×1.5 סופש
+                  </span>
+                )}
               </dd>
             </div>
             <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">

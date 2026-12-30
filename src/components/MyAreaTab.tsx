@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AppData, SoldierDocument, SoldierRequest } from '../types';
-import { DUTY_COLORS, EXEMPTIONS } from '../constants';
+import { useEffect, useMemo, useState } from 'react';
+import type { AppData } from '../types';
+import { DUTY_COLORS } from '../constants';
 import {
   daysBetween,
+  eachDate,
   formatHebrewDate,
   formatHebrewMonth,
   formatShortDate,
@@ -12,15 +13,6 @@ import {
 } from '../lib/dates';
 import { blockLength, groupConstraintDays } from '../lib/constraints';
 import type { ConstraintBlock } from '../lib/constraints';
-import {
-  MAX_DOCUMENTS_PER_REQUEST,
-  MAX_UPLOAD_MB,
-  documentSizeLabel,
-  fileToDocument,
-  openDocument,
-} from '../lib/documents';
-import { isRemoteEnabled } from '../lib/supabase';
-import { uploadSoldierDocument } from '../services/documentStorage';
 import { assignmentEnd, isInGrace } from '../lib/slots';
 import { Badge, Button, Card, inputClass } from './ui';
 
@@ -31,150 +23,6 @@ interface Props {
   month: string;
   onChange: (updater: (prev: AppData) => AppData) => void;
   notify: (message: string) => void;
-}
-
-/** Free text + documents for one request (exemptions or ת"ש). */
-function RequestEditor({
-  title,
-  description,
-  placeholder,
-  request,
-  onUpdate,
-  notify,
-}: {
-  title: string;
-  description: string;
-  placeholder: string;
-  request: SoldierRequest;
-  onUpdate: (patch: Partial<SoldierRequest>) => void;
-  notify: (message: string) => void;
-}) {
-  const [text, setText] = useState(request.text);
-  const [busy, setBusy] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setText(request.text);
-  }, [request.text]);
-
-  const saveText = () => {
-    onUpdate({ text: text.trim(), updatedAt: new Date().toISOString() });
-    notify('הפרטים נשמרו — המנהל יראה אותם');
-  };
-
-  const addFiles = async (files: File[]) => {
-    if (files.length === 0) return;
-    const room = MAX_DOCUMENTS_PER_REQUEST - request.documents.length;
-    if (room <= 0) {
-      notify(`אפשר לצרף עד ${MAX_DOCUMENTS_PER_REQUEST} קבצים לבקשה`);
-      return;
-    }
-    setBusy(true);
-    try {
-      const added: SoldierDocument[] = [];
-      for (const file of files.slice(0, room)) {
-        added.push(
-          await fileToDocument(file, isRemoteEnabled ? uploadSoldierDocument : undefined),
-        );
-      }
-      onUpdate({
-        documents: [...request.documents, ...added],
-        updatedAt: new Date().toISOString(),
-      });
-      notify(added.length === 1 ? 'הקובץ צורף' : `${added.length} קבצים צורפו`);
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'לא ניתן לצרף את הקובץ');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const removeDocument = (documentId: string) => {
-    onUpdate({
-      documents: request.documents.filter((document) => document.id !== documentId),
-      updatedAt: new Date().toISOString(),
-    });
-    notify('המסמך הוסר');
-  };
-
-  const dirty = text !== request.text;
-
-  return (
-    <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-      <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</h4>
-      <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">{description}</p>
-
-      <textarea
-        rows={3}
-        className={inputClass}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        placeholder={placeholder}
-      />
-
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button variant={dirty ? 'primary' : 'secondary'} onClick={saveText} disabled={!dirty}>
-          שמירת הפרטים
-        </Button>
-        <Button
-          onClick={() => fileInput.current?.click()}
-          disabled={busy || request.documents.length >= MAX_DOCUMENTS_PER_REQUEST}
-        >
-          {busy ? 'מעלה…' : '📎 צירוף מסמך'}
-        </Button>
-        <span className="text-[11px] text-slate-400 dark:text-slate-500">
-          עד {MAX_DOCUMENTS_PER_REQUEST} קבצים, עד {MAX_UPLOAD_MB}MB לקובץ
-        </span>
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          accept="image/*,application/pdf"
-          className="hidden"
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = '';
-            void addFiles(files);
-          }}
-        />
-      </div>
-
-      {request.documents.length > 0 && (
-        <ul className="mt-2 space-y-1">
-          {request.documents.map((document) => (
-            <li
-              key={document.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1 text-xs dark:bg-slate-800/60"
-            >
-              <button
-                type="button"
-                onClick={() => void openDocument(document)}
-                className="truncate text-right font-medium text-indigo-700 underline decoration-dotted hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200"
-              >
-                📎 {document.name}
-              </button>
-              <span className="shrink-0 text-slate-400 dark:text-slate-500">
-                {documentSizeLabel(document)}
-              </span>
-              <button
-                type="button"
-                onClick={() => removeDocument(document.id)}
-                className="shrink-0 text-rose-600 hover:underline dark:text-rose-300"
-              >
-                הסרה
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {request.updatedAt && (
-        <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
-          עודכן {formatHebrewDate(request.updatedAt.slice(0, 10))}
-        </p>
-      )}
-    </div>
-  );
 }
 
 /** One run of consecutive constrained days and its reason. */
@@ -235,25 +83,41 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
 
   const dates = useMemo(() => getMonthDates(month), [month]);
   const today = todayKey();
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
+  const [rangeReason, setRangeReason] = useState('');
 
-  const constraintsByDate = useMemo(() => {
+  /** Every constraint of this soldier, across all months. */
+  const soldierConstraintsByDate = useMemo(() => {
     const map = new Map<string, string | undefined>();
     if (!soldier) return map;
     for (const constraint of data.constraints) {
-      if (constraint.soldierId === soldier.id && constraint.month === month) {
+      if (constraint.soldierId === soldier.id) {
         map.set(constraint.date, constraint.reason);
       }
     }
     return map;
-  }, [data.constraints, soldier, month]);
+  }, [data.constraints, soldier]);
 
-  const blocks = useMemo(
-    () =>
-      groupConstraintDays(
-        [...constraintsByDate.entries()].map(([date, reason]) => ({ date, reason })),
-      ),
-    [constraintsByDate],
-  );
+  const constraintsByDate = useMemo(() => {
+    const map = new Map<string, string | undefined>();
+    for (const [date, reason] of soldierConstraintsByDate) {
+      if (date.startsWith(month)) map.set(date, reason);
+    }
+    return map;
+  }, [soldierConstraintsByDate, month]);
+
+  /**
+   * Runs are grouped across month boundaries, so a vacation that starts in one
+   * month and ends in the next stays one block with one reason.
+   */
+  const blocks = useMemo(() => {
+    const monthStart = `${month}-01`;
+    const monthEnd = dates[dates.length - 1] ?? monthStart;
+    return groupConstraintDays(
+      [...soldierConstraintsByDate.entries()].map(([date, reason]) => ({ date, reason })),
+    ).filter((block) => block.start <= monthEnd && block.end >= monthStart);
+  }, [soldierConstraintsByDate, month, dates]);
 
   const myAssignments = useMemo(() => {
     if (!soldier) return [];
@@ -273,18 +137,6 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
       </Card>
     );
   }
-
-  const updateRequest = (
-    key: 'exemptionRequest' | 'serviceRequest',
-    patch: Partial<SoldierRequest>,
-  ) => {
-    onChange((prev) => ({
-      ...prev,
-      soldiers: prev.soldiers.map((item) =>
-        item.id === soldier.id ? { ...item, [key]: { ...item[key], ...patch } } : item,
-      ),
-    }));
-  };
 
   const toggleConstraint = (date: string) => {
     onChange((prev) => {
@@ -329,9 +181,52 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
     );
   };
 
-  const approvedExemptions = EXEMPTIONS.filter((exemption) =>
-    soldier.exemptions.includes(exemption.id),
-  );
+  const addConstraintRange = () => {
+    if (!rangeStart || !rangeEnd) {
+      notify('יש לבחור תאריך התחלה ותאריך סיום');
+      return;
+    }
+    if (rangeEnd < rangeStart) {
+      notify('תאריך הסיום חייב להיות אחרי תאריך ההתחלה');
+      return;
+    }
+    const rangeDates = eachDate(rangeStart, rangeEnd);
+    if (rangeDates.length === 0) {
+      notify('לא נמצאו תאריכים בטווח');
+      return;
+    }
+    const trimmedReason = rangeReason.trim().slice(0, 200);
+    onChange((prev) => {
+      const existingByDate = new Map(
+        prev.constraints
+          .filter((constraint) => constraint.soldierId === soldier.id)
+          .map((constraint) => [constraint.date, constraint]),
+      );
+      const rangeSet = new Set(rangeDates);
+      const next = prev.constraints.filter(
+        (constraint) =>
+          !(constraint.soldierId === soldier.id && rangeSet.has(constraint.date)),
+      );
+      for (const date of rangeDates) {
+        const reason = trimmedReason || existingByDate.get(date)?.reason;
+        next.push({
+          month: date.slice(0, 7),
+          soldierId: soldier.id,
+          date,
+          ...(reason ? { reason } : {}),
+        });
+      }
+      return { ...prev, constraints: next };
+    });
+    notify(
+      rangeDates.length === 1
+        ? 'נוסף יום אילוץ אחד'
+        : `נוספו ${rangeDates.length} ימי אילוץ`,
+    );
+    setRangeStart('');
+    setRangeEnd('');
+    setRangeReason('');
+  };
 
   const daysLeft = soldier.graceUntil
     ? Math.max(0, daysBetween(today, soldier.graceUntil))
@@ -396,9 +291,60 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
           </Badge>
         </div>
         <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          לחיצה על יום מסמנת אותו כלא זמין. למטה אפשר
-          לכתוב סיבה לכל רצף ימים מסומן.
+          לחיצה על יום מסמנת אותו כלא זמין. אפשר גם להוסיף טווח תאריכים — גם אם
+          הוא מתחיל בחודש אחד ומסתיים בחודש אחר. למטה אפשר לכתוב סיבה לכל רצף ימים מסומן.
         </p>
+
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-400/30 dark:bg-rose-500/5">
+          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            הוספת טווח תאריכים
+          </h4>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            בוחרים תאריך התחלה ותאריך סיום. כל הימים בטווח יסומנו כאילוץ, גם כשהטווח
+            עובר בין חודשים.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_auto]">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                מתאריך
+              </span>
+              <input
+                type="date"
+                className={inputClass}
+                value={rangeStart}
+                onChange={(event) => setRangeStart(event.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                עד תאריך
+              </span>
+              <input
+                type="date"
+                className={inputClass}
+                value={rangeEnd}
+                onChange={(event) => setRangeEnd(event.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                סיבה (אופציונלי)
+              </span>
+              <input
+                className={inputClass}
+                value={rangeReason}
+                maxLength={200}
+                onChange={(event) => setRangeReason(event.target.value)}
+                placeholder='למשל: חופשה בחו"ל'
+              />
+            </label>
+            <div className="flex items-end">
+              <Button variant="primary" className="w-full" onClick={addConstraintRange}>
+                הוספת הטווח
+              </Button>
+            </div>
+          </div>
+        </div>
 
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
           {WEEKDAY_LETTERS.map((letter) => (
@@ -458,7 +404,7 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
             </h4>
             {blocks.map((block) => (
               <ConstraintReasonEditor
-                key={`${block.start}-${block.reason}`}
+                key={`${block.start}-${block.end}-${block.reason}`}
                 block={block}
                 onSave={(reason) => setBlockReason(block.dates, reason)}
                 onRemove={() => removeBlock(block.dates)}
@@ -466,82 +412,6 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
             ))}
           </div>
         )}
-      </Card>
-
-      <Card>
-        <h3 className="mb-1 text-base font-bold text-slate-800 dark:text-slate-100">
-          פטורים
-        </h3>
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          הפטורים הקיימים אצלך. כתוב אותם וצרף מסמכים — המנהל מעיין וקובע אותם.
-        </p>
-
-        <RequestEditor
-          title="הפטורים שלי"
-          description="פרט את הפטור ואת הסיבה. אפשר לצרף אישור רפואי או מסמך אחר."
-          placeholder='לדוגמה: פטור מהגנ"ש בגלל בעיית ברך, אישור רופא מצורף'
-          request={soldier.exemptionRequest}
-          onUpdate={(patch) => updateRequest('exemptionRequest', patch)}
-          notify={notify}
-        />
-
-        <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-400/30 dark:bg-emerald-500/10">
-          <span className="block text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-            הפטורים שאושרו לך
-          </span>
-          <span className="block text-[11px] text-emerald-800/80 dark:text-emerald-200/80">
-            נקבע על ידי המנהל
-          </span>
-          {approvedExemptions.length === 0 ? (
-            <p className="mt-2 text-sm text-emerald-900/80 dark:text-emerald-100/80">
-              המנהל טרם קבע פטורים.
-            </p>
-          ) : (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {approvedExemptions.map((exemption) => (
-                <Badge key={exemption.id} tone="hard">
-                  {exemption.labelHe}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
-
-      <Card>
-        <h3 className="mb-1 text-base font-bold text-slate-800 dark:text-slate-100">
-          תנאי שירות (ת״ש)
-        </h3>
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          תנאי השירות הקיימים אצלך — פירוט ומסמכים. המנהל מעיין וקובע אותם.
-        </p>
-
-        <RequestEditor
-          title="תנאי השירות שלי"
-          description="פרט את תנאי השירות וצרף מסמכים תומכים."
-          placeholder='לדוגמה: הקלות בשמירות בגלל לימודים'
-          request={soldier.serviceRequest}
-          onUpdate={(patch) => updateRequest('serviceRequest', patch)}
-          notify={notify}
-        />
-
-        <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-400/30 dark:bg-emerald-500/10">
-          <span className="block text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-            תנאי השירות שנקבעו לך
-          </span>
-          <span className="block text-[11px] text-emerald-800/80 dark:text-emerald-200/80">
-            נקבע על ידי המנהל
-          </span>
-          {soldier.serviceConditions.trim() ? (
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-emerald-900 dark:text-emerald-100">
-              {soldier.serviceConditions}
-            </p>
-          ) : (
-            <p className="mt-2 text-sm text-emerald-900/80 dark:text-emerald-100/80">
-              המנהל טרם קבע תנאי שירות.
-            </p>
-          )}
-        </div>
       </Card>
 
       <Card>

@@ -108,7 +108,8 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             לכל תורנות: ניקוד, שעות ברירת מחדל, צבע ופרטי התורנות שמופיעים בכרטיס.
-            הכמויות והתאריכים נקבעים בכל חודש בהגדרות השיבוץ.
+            הכמויות והתאריכים נקבעים בכל חודש בהגדרות השיבוץ. תורנויות בסופש (שישי–שבת)
+            מזכות ב־1.5 מהניקוד הרגיל, למעט הגנ״ש.
           </p>
         </div>
         <Button variant="primary" onClick={addDuty}>

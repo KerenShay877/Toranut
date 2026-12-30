@@ -90,7 +90,8 @@ export default function PointsApprovalTab({ data, month, onChange, notify }: Pro
       <div>
         <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">אישור ניקוד</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          אישור התורנויות של החודש והוספת הניקוד לכל חייל.
+          אישור התורנויות של החודש והוספת הניקוד לכל חייל. תורנויות בסופש (שישי–שבת)
+          מזכות ב־1.5 מהניקוד הרגיל, למעט הגנ״ש.
         </p>
       </div>
 
