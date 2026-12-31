@@ -34,7 +34,11 @@ import {
   seededConstraintsForSoldier,
   seededServiceConditionFor,
 } from '../lib/seedConstraints';
-import { MAHA_REQUIREMENTS_2027_SEED, REQUIREMENTS_2027_SEED } from '../lib/seedRequirements';
+import {
+  MAHA_FEB_REQUIREMENTS_2027_SEED,
+  MAHA_REQUIREMENTS_2027_SEED,
+  REQUIREMENTS_2027_SEED,
+} from '../lib/seedRequirements';
 import { isRemoteEnabled } from '../lib/supabase';
 import { newId, normalizeSoldierName } from '../lib/utils';
 
@@ -112,6 +116,9 @@ const CONSTRAINT_SEED_VERSION = 11;
 /** Version that added the מַחְ״א reinforcement duties and their January requirements. */
 const MAHA_SEED_VERSION = 12;
 
+/** Version that added the February 2027 מַחְ״א reinforcement requirements. */
+const MAHA_FEB_SEED_VERSION = 13;
+
 const MAHA_BASE_DUTY_IDS: Record<string, string> = {
   [MAHA_MORNING_DUTY_ID]: 'bunker-morning',
   [MAHA_NIGHT_DUTY_ID]: 'bunker-night',
@@ -179,6 +186,22 @@ function addMahaRequirements(
   const existingIds = new Set(requirements.map((requirement) => requirement.id));
   const existingSignatures = new Set(requirements.map(requirementSignature));
   const additions = MAHA_REQUIREMENTS_2027_SEED.filter(
+    (requirement) =>
+      !existingIds.has(requirement.id) &&
+      !existingSignatures.has(requirementSignature(requirement)),
+  ).map((requirement) => ({ ...requirement }));
+  return additions.length > 0 ? [...requirements, ...additions] : requirements;
+}
+
+/** Adds the February 2027 מַחְ״א reinforcement requirements once. */
+function addMahaFebruaryRequirements(
+  requirements: DutyRequirement[],
+  sourceVersion: number,
+): DutyRequirement[] {
+  if (!(sourceVersion > 0 && sourceVersion < MAHA_FEB_SEED_VERSION)) return requirements;
+  const existingIds = new Set(requirements.map((requirement) => requirement.id));
+  const existingSignatures = new Set(requirements.map(requirementSignature));
+  const additions = MAHA_FEB_REQUIREMENTS_2027_SEED.filter(
     (requirement) =>
       !existingIds.has(requirement.id) &&
       !existingSignatures.has(requirementSignature(requirement)),
@@ -540,8 +563,8 @@ export function normalizeData(input: unknown): AppData {
       if (requirement) requirements.push(requirement);
     }
   }
-  const seededRequirements = addMahaRequirements(
-    addSeededRequirements(requirements, sourceVersion),
+  const seededRequirements = addMahaFebruaryRequirements(
+    addMahaRequirements(addSeededRequirements(requirements, sourceVersion), sourceVersion),
     sourceVersion,
   );
 

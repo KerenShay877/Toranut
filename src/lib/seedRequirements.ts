@@ -113,3 +113,33 @@ export const MAHA_REQUIREMENTS_2027_SEED: DutyRequirement[] = MAHA_SEED_ROWS.map
   endTime: row.endTime,
   quota: 1,
 }));
+
+// February 2027 duties from the unit list whose executing unit is מע״מ.
+const MAHA_FEBRUARY_SEED_ROWS: MahaSeedRow[] = [
+  { startDate: '2027-02-01', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-02', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-02-05', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-07', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-11', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-12', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-16', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-02-21', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-02-22', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-24', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-02-26', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-02-27', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+];
+
+/** One-time seed of the February 2027 מַחְ״א reinforcement requirements. */
+export const MAHA_FEB_REQUIREMENTS_2027_SEED: DutyRequirement[] =
+  MAHA_FEBRUARY_SEED_ROWS.map((row, index) => ({
+    id: `seed-2027-maha-feb-${String(index + 1).padStart(2, '0')}`,
+    month: '2027-02',
+    dutyTypeId: row.dutyTypeId,
+    mode: 'daily',
+    startDate: row.startDate,
+    endDate: row.startDate,
+    startTime: row.startTime,
+    endTime: row.endTime,
+    quota: 1,
+  }));
