@@ -1,6 +1,6 @@
 import type { AppData, Assignment, DutyType, Soldier } from '../types';
-import { shiftDate } from './dates';
-import { getDutyPoints } from './points';
+import { daysBetween, eachDate, isWeekendDate, shiftDate, weekdayOf } from './dates';
+import { getDutyPoints, isWeekendDuty } from './points';
 import { getConstraintDates, isExemptFromDuty } from './rules';
 import { assignmentEnd, buildDutySlots, isGraceForStart, rangesOverlap } from './slots';
 import { newId, round2 } from './utils';
@@ -43,6 +43,8 @@ interface SoldierRange {
  * Soft rules (tie-breakers):
  *  - lowest points (historical + points accumulated in this run)
  *  - avoid repeating the same duty type
+ *  - on weekends, prefer soldiers whose last weekend duty was farthest away;
+ *    soldiers with no recorded weekend come first, and recent weekends last
  */
 export function generateAssignments(data: AppData, month: string): Assignment[] {
   const slots = buildDutySlots(data, month);
@@ -51,7 +53,33 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
   const rangesBySoldier = new Map<string, SoldierRange[]>();
   const monthlyPoints = new Map<string, number>();
   const dutyCounts = new Map<string, number>();
+  const weekendWeeksBySoldier = new Map<string, Set<string>>();
   const result: Assignment[] = [];
+
+  /** Sunday date of the week containing a Friday/Saturday duty. */
+  const weekendWeekStarts = (start: string, end: string): string[] =>
+    eachDate(start, end)
+      .filter((date) => isWeekendDate(date))
+      .map((date) => shiftDate(date, -weekdayOf(date)));
+
+  const recordWeekendWeeks = (soldierId: string, weekStarts: string[]) => {
+    if (weekStarts.length === 0) return;
+    const existing = weekendWeeksBySoldier.get(soldierId) ?? new Set<string>();
+    for (const weekStart of weekStarts) existing.add(weekStart);
+    weekendWeeksBySoldier.set(soldierId, existing);
+  };
+
+  const weekendGapWeeks = (soldierId: string, weekStarts: string[]): number => {
+    const existing = weekendWeeksBySoldier.get(soldierId);
+    if (!existing || existing.size === 0) return Number.POSITIVE_INFINITY;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const existingWeek of existing) {
+      for (const weekStart of weekStarts) {
+        nearest = Math.min(nearest, Math.abs(daysBetween(existingWeek, weekStart)) / 7);
+      }
+    }
+    return nearest;
+  };
 
   // Assignments from other months are real commitments too: a guard block that
   // started last month must block the soldier in this one.
@@ -59,13 +87,18 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
     if (otherMonth === month) continue;
     for (const assignment of schedule.assignments) {
       if (!assignment.soldierId) continue;
+      const end = assignmentEnd(assignment);
       const ranges = rangesBySoldier.get(assignment.soldierId) ?? [];
       ranges.push({
         start: assignment.date,
-        end: assignmentEnd(assignment),
+        end,
         dutyTypeId: assignment.dutyTypeId,
       });
       rangesBySoldier.set(assignment.soldierId, ranges);
+      const duty = dutyById.get(assignment.dutyTypeId);
+      if (duty && isWeekendDuty(duty, assignment.date, end)) {
+        recordWeekendWeeks(assignment.soldierId, weekendWeekStarts(assignment.date, end));
+      }
     }
   }
 
@@ -105,20 +138,39 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
     return base + repeats * REPEAT_DUTY_PENALTY;
   };
 
-  const pickBest = (pool: Soldier[], duty: DutyType): Soldier | null => {
+  const pickBest = (
+    pool: Soldier[],
+    duty: DutyType,
+    weekendWeekStartsForSlot: string[],
+  ): Soldier | null => {
     if (pool.length === 0) return null;
     if (duty.requiresValidRange) {
       // Range statuses are not maintained yet, so do not treat them as a
       // preference either: pick any eligible soldier at random.
       return pool[Math.floor(Math.random() * pool.length)]!;
     }
+    const isWeekendSlot = weekendWeekStartsForSlot.length > 0;
     return pool
-      .map((soldier) => ({ soldier, score: scoreFor(soldier, duty) }))
-      .sort(
-        (a, b) =>
+      .map((soldier) => ({
+        soldier,
+        score: scoreFor(soldier, duty),
+        weekendGap: isWeekendSlot
+          ? weekendGapWeeks(soldier.id, weekendWeekStartsForSlot)
+          : 0,
+      }))
+      .sort((a, b) => {
+        if (isWeekendSlot && a.weekendGap !== b.weekendGap) {
+          // Farthest weekend goes first; soldiers with no weekend yet are the
+          // farthest possible, and the most recent weekend goes last.
+          if (a.weekendGap === Number.POSITIVE_INFINITY) return -1;
+          if (b.weekendGap === Number.POSITIVE_INFINITY) return 1;
+          return b.weekendGap - a.weekendGap;
+        }
+        return (
           a.score - b.score ||
-          a.soldier.fullName.localeCompare(b.soldier.fullName, 'he'),
-      )[0]!.soldier;
+          a.soldier.fullName.localeCompare(b.soldier.fullName, 'he')
+        );
+      })[0]!.soldier;
   };
 
   for (const slot of slots) {
@@ -134,8 +186,11 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
         isGraceForStart(soldier, slot.start) && fits(soldier, slot.start, slot.end, duty),
     );
 
+    const weekendWeekStartsForSlot = isWeekendDuty(duty, slot.start, slot.end)
+      ? weekendWeekStarts(slot.start, slot.end)
+      : [];
     const usedGrace = regular.length === 0;
-    const chosen = pickBest(usedGrace ? grace : regular, duty);
+    const chosen = pickBest(usedGrace ? grace : regular, duty, weekendWeekStartsForSlot);
 
     if (!chosen) {
       result.push({
@@ -172,6 +227,7 @@ export function generateAssignments(data: AppData, month: string): Assignment[] 
     const ranges = rangesBySoldier.get(chosen.id) ?? [];
     ranges.push({ start: slot.start, end: slot.end, dutyTypeId: slot.dutyTypeId });
     rangesBySoldier.set(chosen.id, ranges);
+    recordWeekendWeeks(chosen.id, weekendWeekStartsForSlot);
 
     monthlyPoints.set(
       chosen.id,
