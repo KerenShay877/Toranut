@@ -18,8 +18,7 @@ import {
   buildDutySlots,
   isGraceForStart,
 } from '../lib/slots';
-import { formatPoints } from '../lib/utils';
-import { getAssignmentPoints, getMonthPoints } from '../lib/points';
+import { getMonthPoints } from '../lib/points';
 import { Badge, Button, Modal, inputClass } from './ui';
 
 const WEEKDAY_LABELS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -827,7 +826,7 @@ function DutyCardModal({
                       setQuery('');
                       setPicking(true);
                     }}
-                    title="המלצת מחליף מהירה לפי כל הכללים והניקוד"
+                    title="המלצת מחליף מהירה לפי כל הכללים"
                   >
                     ⚡ בלת״ם — המלצת מחליף
                   </Button>
@@ -977,13 +976,9 @@ function DutyCardModal({
                     {topPick.soldier.fullName}
                   </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    ניקוד:{' '}
-                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                      {formatPoints(topPick.totalPoints)}
-                    </span>
                     {topPick.tier === 1
-                      ? ' · חייל חדש בתקופת חסד'
-                      : ' · עומד בכל התנאים'}
+                      ? 'חייל חדש בתקופת חסד'
+                      : 'עומד בכל התנאים'}
                   </p>
                 </div>
                 <Button
@@ -1011,7 +1006,7 @@ function DutyCardModal({
                       }}
                       className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-400/30 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
                     >
-                      {candidate.soldier.fullName} ({formatPoints(candidate.totalPoints)})
+                      {candidate.soldier.fullName}
                     </button>
                   ))}
                 </div>
@@ -1032,7 +1027,7 @@ function DutyCardModal({
             autoFocus
           />
           <p className="mt-1 mb-3 text-xs text-slate-500 dark:text-slate-400">
-            מסודרים לפי התאמה וניקוד: קודם מי שעומד בכל התנאים. אזהרה לא מונעת שיבוץ.
+            מסודרים לפי התאמה: קודם מי שעומד בכל התנאים. אזהרה לא מונעת שיבוץ.
           </p>
           <div className="space-y-1.5">
             {filtered.length === 0 && (
@@ -1040,7 +1035,7 @@ function DutyCardModal({
                 לא נמצאו חיילים
               </p>
             )}
-            {filtered.map(({ soldier: item, totalPoints, warnings, tier }) => {
+            {filtered.map(({ soldier: item, warnings, tier }) => {
               const isCurrent = item.id === assignment.soldierId;
               return (
                 <button
@@ -1076,12 +1071,6 @@ function DutyCardModal({
                           (לא פעיל)
                         </span>
                       )}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      ניקוד:{' '}
-                      <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                        {formatPoints(totalPoints)}
-                      </span>
                     </span>
                   </span>
                   {warnings.length > 0 && (
@@ -1145,19 +1134,6 @@ function DutyCardModal({
                 {length > 1 ? 'בלוק רצוף' : 'תורנות יומית'}
               </dd>
             </div>
-            {canEdit && (
-              <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-                <dt className="text-xs text-slate-500 dark:text-slate-400">ניקוד לתורנות</dt>
-                <dd className="font-medium text-slate-800 dark:text-slate-100">
-                  {formatPoints(getAssignmentPoints(assignment, duty))}
-                  {getAssignmentPoints(assignment, duty) !== duty.pointWeight && (
-                    <span className="ms-1 text-xs font-normal text-amber-700 dark:text-amber-300">
-                      ×1.5 סופש
-                    </span>
-                  )}
-                </dd>
-              </div>
-            )}
           </dl>
 
           <div>
