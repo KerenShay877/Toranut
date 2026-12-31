@@ -76,8 +76,6 @@ export default function ScheduleTab({
     const map = new Map<string, Assignment[]>();
     if (!schedule) return map;
     for (const assignment of schedule.assignments) {
-      // Only staffed duties are drawn on the board.
-      if (!assignment.soldierId) continue;
       const end = assignmentEnd(assignment);
       for (const date of eachDate(assignment.date, end)) {
         if (!date.startsWith(month)) continue;
@@ -100,6 +98,8 @@ export default function ScheduleTab({
 
   const assignedSlots =
     schedule?.assignments.filter((assignment) => assignment.soldierId).length ?? 0;
+  const unassignedSlots =
+    schedule?.assignments.filter((assignment) => !assignment.soldierId).length ?? 0;
   const graceAssignments =
     schedule?.assignments.filter(
       (assignment) => assignment.soldierId && assignment.note === GRACE_ASSIGNMENT_NOTE,
@@ -208,9 +208,7 @@ export default function ScheduleTab({
       const note =
         soldier && target && isGraceForStart(soldier, target.date)
           ? GRACE_ASSIGNMENT_NOTE
-          : soldierId
-            ? undefined
-            : 'ללא שיבוץ';
+          : undefined;
       return {
         ...prev,
         schedules: {
@@ -231,7 +229,7 @@ export default function ScheduleTab({
         },
       };
     });
-    notify(soldierId ? 'השיבוץ עודכן' : 'המשבצת סומנה כחסרת שיבוץ');
+    notify(soldierId ? 'השיבוץ עודכן' : 'החייל הוסר מהמשבצת');
   };
 
   const updateAssignment = (assignmentId: string, patch: Partial<Assignment>) => {
@@ -307,9 +305,16 @@ export default function ScheduleTab({
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
         {schedule && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              {assignedSlots} שיבוצים בחודש
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {assignedSlots} שיבוצים בחודש
+              </span>
+              {unassignedSlots > 0 && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
+                  {unassignedSlots} ללא חייל משובץ
+                </span>
+              )}
+            </div>
 
             {canEdit && !schedule.committed && (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -580,6 +585,9 @@ function CalendarEntry({
   const length = assignmentLength(assignment);
   const grace = Boolean(soldier && isGraceForStart(soldier, assignment.date));
   const hours = assignmentHours(assignment, duty);
+  const soldierLabel = soldier
+    ? `${soldier.fullName}${grace ? ' 🌱' : ''}`
+    : 'אין חייל משובץ';
 
   /** Every role gets a clickable card with the full details. */
   const shell = (content: React.ReactNode, className: string, title: string) => (
@@ -602,13 +610,19 @@ function CalendarEntry({
         <span className="line-clamp-2 text-[10px] font-bold leading-[12px]">
           {duty.nameHe}
         </span>
-        <span className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-[11px]">
-          {soldier ? `${soldier.fullName}${grace ? ' 🌱' : ''}` : ''}
+        <span
+          className={`mt-0.5 line-clamp-2 text-[9px] font-semibold leading-[11px] ${
+            soldier ? '' : 'italic opacity-75'
+          }`}
+        >
+          {soldierLabel}
         </span>
       </>,
-      `block w-full rounded-md border px-1 py-0.5 text-right shadow-sm ${colors.chip}`,
+      `block w-full rounded-md border px-1 py-0.5 text-right shadow-sm ${colors.chip} ${
+        soldier ? '' : 'border-dashed'
+      }`,
       `${duty.nameHe} · ${formatDateRange(assignment.date, end)} · ${hours} · ${
-        soldier?.fullName ?? ''
+        soldier?.fullName ?? 'אין חייל משובץ'
       }${grace ? ' · חייל חדש' : ''}`,
     );
   }
@@ -623,8 +637,12 @@ function CalendarEntry({
           </span>
         )}
       </span>
-      <span className="mt-0.5 block truncate text-[13px] font-semibold leading-5">
-        {soldier ? `${soldier.fullName}${grace ? ' 🌱' : ''}` : ''}
+      <span
+        className={`mt-0.5 block truncate text-[13px] font-semibold leading-5 ${
+          soldier ? '' : 'italic opacity-75'
+        }`}
+      >
+        {soldierLabel}
       </span>
       <span className="flex items-center gap-1 text-[12px] leading-5 opacity-80">
         <span aria-hidden="true">🕒</span>
@@ -633,9 +651,11 @@ function CalendarEntry({
         </span>
       </span>
     </>,
-    `block w-full rounded-md border px-2 py-1.5 text-right shadow-sm ${colors.chip}`,
+    `block w-full rounded-md border px-2 py-1.5 text-right shadow-sm ${colors.chip} ${
+      soldier ? '' : 'border-dashed'
+    }`,
     `${duty.nameHe} · ${formatDateRange(assignment.date, end)} · ${hours} · ${
-      soldier?.fullName ?? ''
+      soldier?.fullName ?? 'אין חייל משובץ'
     }${grace ? ' · חייל חדש' : ''}`,
   );
 }
@@ -789,9 +809,11 @@ function DutyCardModal({
           </>
         ) : picking ? (
           <>
-            <Button variant="danger" onClick={() => onAssign(assignment.id, null)}>
-              הסר שיבוץ מהמשבצת
-            </Button>
+            {soldier && (
+              <Button variant="danger" onClick={() => onAssign(assignment.id, null)}>
+                הסר חייל מהמשבצת
+              </Button>
+            )}
             <Button onClick={() => setPicking(false)}>חזרה לפרטי התורנות</Button>
           </>
         ) : (
@@ -1091,8 +1113,8 @@ function DutyCardModal({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-medium opacity-75">חייל משובץ</p>
-                <p className="text-xl font-bold">
-                  {soldier ? soldier.fullName : 'טרם שובץ'}
+                <p className={`text-xl font-bold ${soldier ? '' : 'italic opacity-75'}`}>
+                  {soldier ? soldier.fullName : 'אין חייל משובץ'}
                   {grace && <span className="ms-1">🌱</span>}
                 </p>
               </div>
