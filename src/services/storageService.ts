@@ -21,6 +21,8 @@ import {
   DUTY_COLOR_IDS,
   GUARD_DUTY_ID,
   LEGACY_HOURS,
+  MAHA_MORNING_DUTY_ID,
+  MAHA_NIGHT_DUTY_ID,
   RULE_HOURS,
   STORAGE_KEY,
   createDefaultData,
@@ -32,7 +34,7 @@ import {
   seededConstraintsForSoldier,
   seededServiceConditionFor,
 } from '../lib/seedConstraints';
-import { REQUIREMENTS_2027_SEED } from '../lib/seedRequirements';
+import { MAHA_REQUIREMENTS_2027_SEED, REQUIREMENTS_2027_SEED } from '../lib/seedRequirements';
 import { isRemoteEnabled } from '../lib/supabase';
 import { newId, normalizeSoldierName } from '../lib/utils';
 
@@ -107,6 +109,14 @@ const REQUIREMENTS_SEED_VERSION = 10;
 /** Version that added the January/February 2027 constraints and missing soldier. */
 const CONSTRAINT_SEED_VERSION = 11;
 
+/** Version that added the מַחְ״א reinforcement duties and their January requirements. */
+const MAHA_SEED_VERSION = 12;
+
+const MAHA_BASE_DUTY_IDS: Record<string, string> = {
+  [MAHA_MORNING_DUTY_ID]: 'bunker-morning',
+  [MAHA_NIGHT_DUTY_ID]: 'bunker-night',
+};
+
 const requirementSignature = (requirement: DutyRequirement): string =>
   [
     requirement.month,
@@ -130,6 +140,45 @@ function addSeededRequirements(
   const existingIds = new Set(requirements.map((requirement) => requirement.id));
   const existingSignatures = new Set(requirements.map(requirementSignature));
   const additions = REQUIREMENTS_2027_SEED.filter(
+    (requirement) =>
+      !existingIds.has(requirement.id) &&
+      !existingSignatures.has(requirementSignature(requirement)),
+  ).map((requirement) => ({ ...requirement }));
+  return additions.length > 0 ? [...requirements, ...additions] : requirements;
+}
+
+/**
+ * Adds the two מַחְ״א reinforcement duty types once on older documents.
+ * Existing duty types are never touched.
+ */
+function addMahaDutyTypes(dutyTypes: DutyType[], sourceVersion: number): DutyType[] {
+  if (!(sourceVersion > 0 && sourceVersion < MAHA_SEED_VERSION)) return dutyTypes;
+  const existing = new Map(dutyTypes.map((duty) => [duty.id, duty]));
+  const additions = DEFAULT_DUTY_TYPES.filter(
+    (duty) => MAHA_BASE_DUTY_IDS[duty.id] && !existing.has(duty.id),
+  ).map((duty) => {
+    const base = existing.get(MAHA_BASE_DUTY_IDS[duty.id]!);
+    return {
+      ...duty,
+      pointWeight: base?.pointWeight ?? duty.pointWeight,
+      isNightOrMultiDay: base?.isNightOrMultiDay ?? duty.isNightOrMultiDay,
+      blockedByExemptions: base
+        ? [...base.blockedByExemptions]
+        : [...duty.blockedByExemptions],
+    };
+  });
+  return additions.length > 0 ? [...dutyTypes, ...additions] : dutyTypes;
+}
+
+/** Adds the January 2027 מַחְ״א reinforcement requirements once. */
+function addMahaRequirements(
+  requirements: DutyRequirement[],
+  sourceVersion: number,
+): DutyRequirement[] {
+  if (!(sourceVersion > 0 && sourceVersion < MAHA_SEED_VERSION)) return requirements;
+  const existingIds = new Set(requirements.map((requirement) => requirement.id));
+  const existingSignatures = new Set(requirements.map(requirementSignature));
+  const additions = MAHA_REQUIREMENTS_2027_SEED.filter(
     (requirement) =>
       !existingIds.has(requirement.id) &&
       !existingSignatures.has(requirementSignature(requirement)),
@@ -464,9 +513,12 @@ export function normalizeData(input: unknown): AppData {
     ? (raw.soldiers as Partial<Soldier>[]).map(normalizeSoldier)
     : [];
 
-  const dutyTypes: DutyType[] = Array.isArray(raw.dutyTypes)
-    ? (raw.dutyTypes as Partial<DutyType>[]).map(normalizeDuty)
-    : fallback.dutyTypes;
+  const dutyTypes: DutyType[] = addMahaDutyTypes(
+    Array.isArray(raw.dutyTypes)
+      ? (raw.dutyTypes as Partial<DutyType>[]).map(normalizeDuty)
+      : fallback.dutyTypes,
+    sourceVersion,
+  );
 
   const seen = new Set<string>();
   const constraints: MonthlyConstraint[] = [];
@@ -488,7 +540,10 @@ export function normalizeData(input: unknown): AppData {
       if (requirement) requirements.push(requirement);
     }
   }
-  const seededRequirements = addSeededRequirements(requirements, sourceVersion);
+  const seededRequirements = addMahaRequirements(
+    addSeededRequirements(requirements, sourceVersion),
+    sourceVersion,
+  );
 
   const rangeEvents: RangeEvent[] = [];
   if (Array.isArray(raw.rangeEvents)) {

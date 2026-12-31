@@ -7,13 +7,17 @@
 import { lastDayOfMonth, toMonthKey } from './lib/dates';
 
 export const STORAGE_KEY = 'toranut.data.v1';
-export const DATA_VERSION = 11;
+export const DATA_VERSION = 12;
 
 /**
  * הגנ"ש (settlement defense) is scheduled by its own scheduler, apart from the
  * regular duties, and never appears in soldier preferences.
  */
 export const GUARD_DUTY_ID = 'guard';
+
+/** Reinforcement bunker duties from the מַחְ״א unit. */
+export const MAHA_MORNING_DUTY_ID = 'bunker-morning-maha';
+export const MAHA_NIGHT_DUTY_ID = 'bunker-night-maha';
 
 /**
  * Duty hours fixed by RULES.md, used by the migration below so existing data
@@ -202,6 +206,32 @@ export const DEFAULT_DUTY_TYPES: DutyType[] = [
     color: 'indigo',
     detailsHe:
       '',
+    defaultStartTime: '19:30',
+    defaultEndTime: '08:00',
+  },
+  {
+    id: MAHA_MORNING_DUTY_ID,
+    nameHe: 'רס״ר בור בוקר 7:30-20:00 - תגבור ממח״א',
+    pointWeight: 1,
+    isNightOrMultiDay: false,
+    blockedByExemptions: [...NON_ESCORT],
+    requiresValidRange: false,
+    isActive: true,
+    color: 'teal',
+    detailsHe: '',
+    defaultStartTime: '07:30',
+    defaultEndTime: '20:00',
+  },
+  {
+    id: MAHA_NIGHT_DUTY_ID,
+    nameHe: 'רס"ר בור לילה 19:30-8:00 - תגבור ממח״א',
+    pointWeight: 2,
+    isNightOrMultiDay: true,
+    blockedByExemptions: [...NON_ESCORT, 'NO_NIGHT'],
+    requiresValidRange: false,
+    isActive: true,
+    color: 'slate',
+    detailsHe: '',
     defaultStartTime: '19:30',
     defaultEndTime: '08:00',
   },

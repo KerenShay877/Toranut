@@ -1,3 +1,4 @@
+import { MAHA_MORNING_DUTY_ID, MAHA_NIGHT_DUTY_ID } from '../constants';
 import type { DutyRequirement, RequirementMode } from '../types';
 
 interface SeedRow {
@@ -75,3 +76,40 @@ export const REQUIREMENTS_2027_SEED: DutyRequirement[] = SEED_ROWS.map((row, ind
     ...(row.note ? { note: row.note } : {}),
   };
 });
+
+interface MahaSeedRow {
+  startDate: string;
+  dutyTypeId: string;
+  startTime: string;
+  endTime: string;
+}
+
+// January 2027 duties from the unit list whose executing unit is מע״מ.
+const MAHA_SEED_ROWS: MahaSeedRow[] = [
+  { startDate: '2027-01-01', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-01-04', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-01-07', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-01-09', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-01-12', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-01-14', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-01-17', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-01-19', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-01-23', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-01-24', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-01-26', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+  { startDate: '2027-01-28', dutyTypeId: MAHA_NIGHT_DUTY_ID, startTime: '19:30', endTime: '08:00' },
+  { startDate: '2027-01-31', dutyTypeId: MAHA_MORNING_DUTY_ID, startTime: '07:30', endTime: '20:00' },
+];
+
+/** One-time seed of the January 2027 מַחְ״א reinforcement requirements. */
+export const MAHA_REQUIREMENTS_2027_SEED: DutyRequirement[] = MAHA_SEED_ROWS.map((row, index) => ({
+  id: `seed-2027-maha-${String(index + 1).padStart(2, '0')}`,
+  month: '2027-01',
+  dutyTypeId: row.dutyTypeId,
+  mode: 'daily',
+  startDate: row.startDate,
+  endDate: row.startDate,
+  startTime: row.startTime,
+  endTime: row.endTime,
+  quota: 1,
+}));
