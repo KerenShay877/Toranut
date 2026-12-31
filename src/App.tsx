@@ -37,7 +37,6 @@ import ConstraintsTab from './components/ConstraintsTab';
 import DutiesTab from './components/DutiesTab';
 import ScheduleTab from './components/ScheduleTab';
 import ScheduleSettingsTab from './components/ScheduleSettingsTab';
-import PointsTab from './components/PointsTab';
 import PointsApprovalTab from './components/PointsApprovalTab';
 import MyAreaTab from './components/MyAreaTab';
 import RangesTab from './components/RangesTab';
@@ -106,7 +105,6 @@ const TABS: NavTab[] = [
     roles: ['admin', 'soldier'],
     group: 'main',
   },
-  { id: 'points', labelHe: 'לוח הצדק', roles: ['admin'], group: 'main' },
   { id: 'pointApproval', labelHe: 'אישור ניקוד', roles: ['admin'], group: 'manage' },
   { id: 'scheduleSettings', labelHe: 'דרישות החודש', roles: ['admin'], group: 'manage' },
   { id: 'constraints', labelHe: 'אילוצים', roles: ['admin'], group: 'manage' },
@@ -736,7 +734,6 @@ export default function App() {
             notify={notify}
           />
         )}
-        {activeTab === 'points' && <PointsTab data={data} />}
         {activeTab === 'pointApproval' && isAdmin && (
           <PointsApprovalTab data={data} month={month} onChange={update} notify={notify} />
         )}

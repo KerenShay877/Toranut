@@ -149,7 +149,7 @@ export default function SoldierModal({
           </p>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <Field label="שם מלא">
             <input
               className={inputClass}
@@ -157,17 +157,6 @@ export default function SoldierModal({
               onChange={(event) => setEditing({ ...editing, fullName: event.target.value })}
               placeholder="לדוגמה: יוסי כהן"
               autoFocus
-            />
-          </Field>
-          <Field label="ניקוד נוכחי" hint="ניתן לעדכן ידנית בכל עת">
-            <input
-              className={inputClass}
-              type="number"
-              step="0.5"
-              value={editing.points}
-              onChange={(event) =>
-                setEditing({ ...editing, points: Number(event.target.value) || 0 })
-              }
             />
           </Field>
         </div>

@@ -69,7 +69,7 @@ export default function PointsApprovalTab({ data, month, onChange, notify }: Pro
     if (
       missing > 0 &&
       !window.confirm(
-        `קיימות ${missing} משבצות שלא אוישו והן אינן מוצגות בלוח. לאשר את השיבוץ ולעדכן ניקוד בכל זאת?`,
+        `קיימות ${missing} משבצות ללא חייל משובץ. לאשר את השיבוץ ולעדכן ניקוד בכל זאת?`,
       )
     ) {
       return;

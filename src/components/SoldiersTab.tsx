@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { AppData, Soldier } from '../types';
 import { EXEMPTION_LABELS } from '../constants';
-import { formatPoints, newId } from '../lib/utils';
+import { newId } from '../lib/utils';
 import { emptyRequest } from '../lib/constraints';
 import { suggestionsForPersonalNumber } from '../lib/auth';
 import { isInGrace } from '../lib/slots';
@@ -165,7 +165,6 @@ export default function SoldiersTab({
                 <th className="px-4 py-3 font-medium">שם החייל</th>
                 <th className="px-4 py-3 font-medium">מספר אישי</th>
                 <th className="px-4 py-3 font-medium">סטטוס</th>
-                <th className="px-4 py-3 font-medium">ניקוד</th>
                 <th className="px-4 py-3 font-medium">מטווח בתוקף</th>
                 <th className="px-4 py-3 font-medium">פטורים</th>
                 <th className="px-4 py-3 font-medium"></th>
@@ -217,9 +216,6 @@ export default function SoldiersTab({
                         {soldier.isActive ? 'פעיל' : 'לא פעיל'}
                       </button>
                     </td>
-                    <td className="px-4 py-3 font-semibold text-indigo-700 dark:text-indigo-300">
-                      {formatPoints(soldier.points)}
-                    </td>
                     <td className="px-4 py-3">
                       {soldier.hasValidRange ? (
                         <Badge tone="success">🎯 בתוקף</Badge>
@@ -254,8 +250,7 @@ export default function SoldiersTab({
       </Card>
 
       <p className="text-xs text-slate-400 dark:text-slate-500">
-        חייל לא פעיל נשמר עם הניקוד שלו אך לא משובץ. חיילים חדשים מנוהלים בלשונית חיילים
-        חדשים.
+        חייל לא פעיל נשמר ברשימה אך לא משובץ. חיילים חדשים מנוהלים בלשונית חיילים חדשים.
       </p>
 
       {editing && (
