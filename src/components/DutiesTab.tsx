@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import type { AppData, DutyType, ExemptionTag } from '../types';
 import {
   DUTY_COLORS,
   DUTY_COLOR_IDS,
   EXEMPTIONS,
   createDefaultData,
+  getDutyColorStyle,
+  isCustomDutyColor,
 } from '../constants';
 import { newId } from '../lib/utils';
 import { Badge, Button, Card, Field, Toggle, inputClass } from './ui';
+import DutyColorWheelModal from './DutyColorWheelModal';
 
 interface Props {
   data: AppData;
@@ -23,6 +27,9 @@ const textareaClass =
   'w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/20';
 
 export default function DutiesTab({ data, onChange, notify }: Props) {
+  const [colorDutyId, setColorDutyId] = useState<string | null>(null);
+  const colorDuty = data.dutyTypes.find((duty) => duty.id === colorDutyId) ?? null;
+
   const updateDuty = (id: string, patch: Partial<DutyType>) => {
     onChange((prev) => ({
       ...prev,
@@ -119,12 +126,16 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data.dutyTypes.map((duty) => {
-          const colors = DUTY_COLORS[duty.color];
+          const colors = getDutyColorStyle(duty.color);
+          const customSelected = isCustomDutyColor(duty.color);
           return (
             <Card key={duty.id} className={duty.isActive ? '' : 'opacity-60'}>
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="flex min-w-0 grow items-center gap-2">
-                  <span className={`h-3 w-3 shrink-0 rounded-full ${colors.dot}`} />
+                  <span
+                    className={`h-3 w-3 shrink-0 rounded-full ${colors.dot}`}
+                    style={colors.vars}
+                  />
                   <input
                     value={duty.nameHe}
                     onChange={(event) => updateDuty(duty.id, { nameHe: event.target.value })}
@@ -165,8 +176,32 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
                     }`}
                   />
                 ))}
+                <button
+                  type="button"
+                  title="גלגלת צבעים — בחירת צבע חופשי"
+                  aria-label="פתיחת גלגלת צבעים לבחירת צבע חופשי"
+                  aria-pressed={customSelected}
+                  onClick={() => setColorDutyId(duty.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition hover:scale-105 ${
+                    customSelected
+                      ? colors.ring
+                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                  style={customSelected ? colors.vars : undefined}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 rounded-full border border-slate-300/70"
+                    style={{
+                      background: customSelected
+                        ? colors.hex
+                        : 'conic-gradient(from 90deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)',
+                    }}
+                  />
+                  🎨 גלגלת צבעים
+                </button>
                 <span className="ms-1 text-[11px] text-slate-400 dark:text-slate-500">
-                  צבע ביומן
+                  צבע ביומן{customSelected ? ` · ${colors.hex}` : ''}
                 </span>
               </div>
 
@@ -340,6 +375,19 @@ export default function DutiesTab({ data, onChange, notify }: Props) {
           </div>
         </div>
       </Card>
+
+      {colorDuty && (
+        <DutyColorWheelModal
+          dutyName={colorDuty.nameHe}
+          initialColor={colorDuty.color}
+          onSave={(hex) => {
+            updateDuty(colorDuty.id, { color: hex });
+            setColorDutyId(null);
+            notify('צבע התורנות עודכן');
+          }}
+          onClose={() => setColorDutyId(null)}
+        />
+      )}
     </div>
   );
 }

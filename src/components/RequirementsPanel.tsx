@@ -4,7 +4,7 @@ import { lastDayOfMonth } from '../lib/dates';
 import { buildDutySlots } from '../lib/slots';
 import { removeRequirement, updateRequirement } from '../lib/mutations';
 import { newId } from '../lib/utils';
-import { DUTY_COLORS, GUARD_DUTY_ID } from '../constants';
+import { GUARD_DUTY_ID, getDutyColorStyle } from '../constants';
 import { Badge, Button, Card } from './ui';
 
 interface Props {
@@ -213,6 +213,7 @@ export default function RequirementsPanel({
                 <tbody>
                   {requirements.map((requirement) => {
                     const duty = dutyById.get(requirement.dutyTypeId);
+                    const dutyColors = duty ? getDutyColorStyle(duty.color) : null;
                     const invalidRange = requirement.endDate < requirement.startDate;
                     return (
                       <tr
@@ -225,8 +226,9 @@ export default function RequirementsPanel({
                           <div className="flex items-center gap-1.5">
                             <span
                               className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                                duty ? DUTY_COLORS[duty.color].dot : 'bg-slate-400'
+                                dutyColors ? dutyColors.dot : 'bg-slate-400'
                               }`}
+                              style={dutyColors?.vars}
                             />
                             <select
                               className={`${compactInput} min-w-[8.5rem]`}

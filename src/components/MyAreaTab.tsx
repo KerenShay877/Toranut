@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AppData } from '../types';
-import { DUTY_COLORS } from '../constants';
+import { getDutyColorStyle } from '../constants';
 import {
   daysBetween,
   eachDate,
@@ -427,11 +427,12 @@ export default function MyAreaTab({ data, month, onChange, notify }: Props) {
             {myAssignments.map((assignment) => {
               const duty = data.dutyTypes.find((item) => item.id === assignment.dutyTypeId);
               if (!duty) return null;
-              const colors = DUTY_COLORS[duty.color];
+              const colors = getDutyColorStyle(duty.color);
               return (
                 <li
                   key={assignment.id}
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${colors.soft}`}
+                  style={colors.vars}
                 >
                   <span className="font-semibold">{duty.nameHe}</span>
                   <span className="text-sm">

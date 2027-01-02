@@ -52,3 +52,45 @@ html.dark body {
 .dark * {
   scrollbar-color: #334155 transparent;
 }
+
+/* Custom hex duty colors (chosen from the color wheel). */
+.duty-dot-custom {
+  background-color: var(--duty-color);
+}
+
+.duty-chip-custom {
+  border-color: color-mix(in srgb, var(--duty-color) 45%, transparent);
+  background-color: color-mix(in srgb, var(--duty-color) 18%, #ffffff);
+  color: color-mix(in srgb, var(--duty-color) 55%, #0f172a);
+}
+
+.duty-chip-custom:hover {
+  background-color: color-mix(in srgb, var(--duty-color) 28%, #ffffff);
+}
+
+html.dark .duty-chip-custom {
+  border-color: color-mix(in srgb, var(--duty-color) 45%, transparent);
+  background-color: color-mix(in srgb, var(--duty-color) 24%, #0f172a);
+  color: color-mix(in srgb, var(--duty-color) 30%, #ffffff);
+}
+
+html.dark .duty-chip-custom:hover {
+  background-color: color-mix(in srgb, var(--duty-color) 34%, #0f172a);
+}
+
+.duty-soft-custom {
+  border-color: color-mix(in srgb, var(--duty-color) 35%, transparent);
+  background-color: color-mix(in srgb, var(--duty-color) 12%, #ffffff);
+  color: color-mix(in srgb, var(--duty-color) 55%, #0f172a);
+}
+
+html.dark .duty-soft-custom {
+  border-color: color-mix(in srgb, var(--duty-color) 35%, transparent);
+  background-color: color-mix(in srgb, var(--duty-color) 16%, #0f172a);
+  color: color-mix(in srgb, var(--duty-color) 30%, #ffffff);
+}
+
+.duty-ring-custom {
+  outline: 2px solid var(--duty-color);
+  outline-offset: 2px;
+}

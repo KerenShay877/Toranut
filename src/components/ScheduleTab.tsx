@@ -8,7 +8,7 @@ import type {
   RequirementMode,
   Soldier,
 } from '../types';
-import { DUTY_COLORS } from '../constants';
+import { getDutyColorStyle } from '../constants';
 import {
   eachDate,
   formatDateRange,
@@ -582,12 +582,18 @@ export default function ScheduleTab({
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-slate-200 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <span className="font-semibold text-slate-600 dark:text-slate-300">מקרא</span>
-          {dutyTypes.map((duty) => (
-            <span key={duty.id} className="inline-flex items-center gap-1.5">
-              <span className={`h-2.5 w-2.5 rounded-full ${DUTY_COLORS[duty.color].dot}`} />
-              {duty.nameHe}
-            </span>
-          ))}
+          {dutyTypes.map((duty) => {
+            const colorStyle = getDutyColorStyle(duty.color);
+            return (
+              <span key={duty.id} className="inline-flex items-center gap-1.5">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${colorStyle.dot}`}
+                  style={colorStyle.vars}
+                />
+                {duty.nameHe}
+              </span>
+            );
+          })}
         </div>
       </div>
 
@@ -869,7 +875,7 @@ function CalendarEntry({
   onOpen: () => void;
   compact?: boolean;
 }) {
-  const colors = DUTY_COLORS[duty.color];
+  const colors = getDutyColorStyle(duty.color);
   const end = assignmentEnd(assignment);
   const length = assignmentLength(assignment);
   const grace = Boolean(soldier && isGraceForStart(soldier, assignment.date));
@@ -887,6 +893,7 @@ function CalendarEntry({
         onOpen();
       }}
       title={title}
+      style={colors.vars}
       className={`${className} cursor-pointer transition hover:shadow-md`}
     >
       {content}
@@ -993,7 +1000,7 @@ function DutyCardModal({
   const end = assignmentEnd(assignment);
   const length = assignmentLength(assignment);
   const hours = duty ? assignmentHours(assignment, duty) : '';
-  const colors = duty ? DUTY_COLORS[duty.color] : DUTY_COLORS.slate;
+  const colors = getDutyColorStyle(duty ? duty.color : 'slate');
 
   const candidates = useMemo(() => {
     if (!duty) return [];
@@ -1388,7 +1395,7 @@ function DutyCardModal({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className={`rounded-xl border p-4 ${colors.soft}`}>
+          <div className={`rounded-xl border p-4 ${colors.soft}`} style={colors.vars}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-medium opacity-75">חייל משובץ</p>

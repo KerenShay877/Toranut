@@ -1,7 +1,6 @@
 import type {
   AppData,
   Assignment,
-  DutyColor,
   DutyRequirement,
   DutyType,
   MonthSchedule,
@@ -26,6 +25,7 @@ import {
   RULE_HOURS,
   STORAGE_KEY,
   createDefaultData,
+  normalizeDutyColor,
 } from '../constants';
 import { MAX_DOCUMENTS_PER_REQUEST } from '../lib/documents';
 import {
@@ -386,11 +386,10 @@ function normalizeSoldier(input: Partial<Soldier>): Soldier {  return {
 function normalizeDuty(input: Partial<DutyType>, index: number): DutyType {
   const id = typeof input.id === 'string' && input.id ? input.id : newId('duty');
   const fallback = DEFAULT_DUTY_TYPES.find((duty) => duty.id === id);
-  const rawColor = input.color as DutyColor | undefined;
-  const color: DutyColor =
-    rawColor && DUTY_COLOR_IDS.includes(rawColor)
-      ? rawColor
-      : (fallback?.color ?? DUTY_COLOR_IDS[index % DUTY_COLOR_IDS.length]!);
+  const color = normalizeDutyColor(
+    input.color,
+    fallback?.color ?? DUTY_COLOR_IDS[index % DUTY_COLOR_IDS.length]!,
+  );
 
   return {
     id,

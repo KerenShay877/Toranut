@@ -7,15 +7,11 @@ export type ExemptionTag =
 
 export type PreferenceLevel = 'prefer' | 'avoid';
 
-export type DutyColor =
-  | 'amber'
-  | 'sky'
-  | 'emerald'
-  | 'indigo'
-  | 'violet'
-  | 'rose'
-  | 'teal'
-  | 'slate';
+/**
+ * A palette id (`amber`, `sky`, ...) or a custom hex color (`#RRGGBB`) chosen
+ * from the color wheel.
+ */
+export type DutyColor = string;
 
 export interface DutyType {
   id: string;
