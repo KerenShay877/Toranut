@@ -16,6 +16,7 @@ import {
   formatHebrewMonth,
   getMonthDates,
   lastDayOfMonth,
+  shiftDate,
   todayKey,
   weekdayOf,
 } from '../lib/dates';
@@ -54,7 +55,7 @@ export default function ScheduleTab({
   canEdit,
   onOpenSettings,
 }: Props) {
-  const [cardId, setCardId] = useState<string | null>(null);
+  const [cardRef, setCardRef] = useState<{ id: string; month: string } | null>(null);
   /** Phone board: the day whose duties are listed under the month grid. */
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [addingRequirement, setAddingRequirement] = useState(false);
@@ -84,29 +85,48 @@ export default function ScheduleTab({
   );
   const activeSoldiers = data.soldiers.filter((soldier) => soldier.isActive);
 
+  const cells = useMemo(() => {
+    if (dates.length === 0) return [] as string[];
+    const first = dates[0]!;
+    const last = dates[dates.length - 1]!;
+    const list: string[] = [];
+    const leading = weekdayOf(first);
+    for (let offset = leading; offset > 0; offset -= 1) {
+      list.push(shiftDate(first, -offset));
+    }
+    list.push(...dates);
+    const trailing = 6 - weekdayOf(last);
+    for (let offset = 1; offset <= trailing; offset += 1) {
+      list.push(shiftDate(last, offset));
+    }
+    return list;
+  }, [dates]);
+
   const assignmentsByDate = useMemo(() => {
-    const map = new Map<string, Assignment[]>();
-    if (!schedule) return map;
-    for (const assignment of schedule.assignments) {
-      const end = assignmentEnd(assignment);
-      for (const date of eachDate(assignment.date, end)) {
-        if (!date.startsWith(month)) continue;
-        const list = map.get(date) ?? [];
-        list.push(assignment);
-        map.set(date, list);
+    const map = new Map<string, { assignment: Assignment; month: string }[]>();
+    if (cells.length === 0) return map;
+    const visibleDates = new Set(cells);
+    for (const [scheduleMonth, monthSchedule] of Object.entries(data.schedules)) {
+      for (const assignment of monthSchedule.assignments) {
+        const end = assignmentEnd(assignment);
+        for (const date of eachDate(assignment.date, end)) {
+          if (!visibleDates.has(date)) continue;
+          const list = map.get(date) ?? [];
+          list.push({ assignment, month: scheduleMonth });
+          map.set(date, list);
+        }
       }
     }
     for (const list of map.values()) {
       list.sort(
         (a, b) =>
-          (dutyOrder.get(a.dutyTypeId) ?? 0) - (dutyOrder.get(b.dutyTypeId) ?? 0) ||
-          a.date.localeCompare(b.date),
+          (dutyOrder.get(a.assignment.dutyTypeId) ?? 0) -
+            (dutyOrder.get(b.assignment.dutyTypeId) ?? 0) ||
+          a.assignment.date.localeCompare(b.assignment.date),
       );
     }
     return map;
-  }, [schedule, month, dutyOrder]);
-
-  const monthPoints = useMemo(() => getMonthPoints(schedule, data), [schedule, data]);
+  }, [data.schedules, cells, dutyOrder]);
 
   const assignedSlots =
     schedule?.assignments.filter((assignment) => assignment.soldierId).length ?? 0;
@@ -117,27 +137,25 @@ export default function ScheduleTab({
       (assignment) => assignment.soldierId && assignment.note === GRACE_ASSIGNMENT_NOTE,
     ).length ?? 0;
 
-  const cells = useMemo(() => {
-    if (dates.length === 0) return [] as (string | null)[];
-    const list: (string | null)[] = Array.from({ length: weekdayOf(dates[0]!) }, () => null);
-    list.push(...dates);
-    while (list.length % 7 !== 0) list.push(null);
-    return list;
-  }, [dates]);
-
-  const cardAssignment = schedule?.assignments.find((item) => item.id === cardId) ?? null;
+  const cardSchedule = cardRef ? data.schedules[cardRef.month] : undefined;
+  const cardAssignment =
+    cardSchedule?.assignments.find((item) => item.id === cardRef?.id) ?? null;
+  const cardMonthPoints = useMemo(
+    () => getMonthPoints(cardSchedule, data),
+    [cardSchedule, data],
+  );
 
   /**
-   * The phone board starts on today (or the first day of the month) and follows
-   * the month picker: a date from another month is simply ignored.
+   * The phone board starts on today (or the first day of the month) and accepts
+   * any date visible in the grid, including the neighbouring month's days.
    */
   const activeDate =
-    pickedDate && pickedDate.startsWith(month)
+    pickedDate && cells.includes(pickedDate)
       ? pickedDate
       : dates.includes(today)
         ? today
         : (dates[0] ?? '');
-  const activeAssignments = assignmentsByDate.get(activeDate) ?? [];
+  const activeEntries = assignmentsByDate.get(activeDate) ?? [];
 
   const generate = () => {
     if (activeSoldiers.length === 0) {
@@ -177,7 +195,7 @@ export default function ScheduleTab({
         },
       },
     }));
-    setCardId(null);
+    setCardRef(null);
 
     const unassigned = assignments.filter((assignment) => !assignment.soldierId).length;
     const graceUsed = assignments.filter(
@@ -204,17 +222,20 @@ export default function ScheduleTab({
       delete schedules[month];
       return { ...prev, schedules };
     });
-    setCardId(null);
+    setCardRef(null);
     notify('השיבוץ נמחק');
   };
 
-  const assignSoldier = (assignmentId: string, soldierId: string | null) => {
-    if (!schedule) return;
+  const assignSoldier = (
+    targetMonth: string,
+    assignmentId: string,
+    soldierId: string | null,
+  ) => {
     const soldier = soldierId
       ? data.soldiers.find((item) => item.id === soldierId)
       : undefined;
     onChange((prev) => {
-      const current = prev.schedules[month];
+      const current = prev.schedules[targetMonth];
       if (!current) return prev;
       const target = current.assignments.find((assignment) => assignment.id === assignmentId);
       const note =
@@ -225,7 +246,7 @@ export default function ScheduleTab({
         ...prev,
         schedules: {
           ...prev.schedules,
-          [month]: {
+          [targetMonth]: {
             ...current,
             assignments: current.assignments.map((assignment) =>
               assignment.id === assignmentId
@@ -244,16 +265,19 @@ export default function ScheduleTab({
     notify(soldierId ? 'השיבוץ עודכן' : 'החייל הוסר מהמשבצת');
   };
 
-  const updateAssignment = (assignmentId: string, patch: Partial<Assignment>) => {
-    if (!schedule) return;
+  const updateAssignment = (
+    targetMonth: string,
+    assignmentId: string,
+    patch: Partial<Assignment>,
+  ) => {
     onChange((prev) => {
-      const current = prev.schedules[month];
+      const current = prev.schedules[targetMonth];
       if (!current) return prev;
       return {
         ...prev,
         schedules: {
           ...prev.schedules,
-          [month]: {
+          [targetMonth]: {
             ...current,
             assignments: current.assignments.map((assignment) =>
               assignment.id === assignmentId
@@ -267,16 +291,16 @@ export default function ScheduleTab({
     notify('כרטיס התורנות עודכן');
   };
 
-  const setCallUp = (assignmentId: string, marked: boolean) => {
-    if (!canEdit || !schedule) return;
+  const setCallUp = (targetMonth: string, assignmentId: string, marked: boolean) => {
+    if (!canEdit) return;
     onChange((prev) => {
-      const current = prev.schedules[month];
+      const current = prev.schedules[targetMonth];
       if (!current) return prev;
       return {
         ...prev,
         schedules: {
           ...prev.schedules,
-          [month]: {
+          [targetMonth]: {
             ...current,
             assignments: current.assignments.map((assignment) =>
               assignment.id === assignmentId
@@ -414,28 +438,25 @@ export default function ScheduleTab({
           </div>
 
           <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-800">
-            {cells.map((date, index) => {
-              if (!date) {
-                return (
-                  <div
-                    key={`blank-${index}`}
-                    className="min-h-[3.6rem] bg-slate-50/70 dark:bg-slate-950/40"
-                  />
-                );
-              }
+            {cells.map((date) => {
+              const inMonth = date.startsWith(month);
               const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
               const isToday = date === today;
               const selected = date === activeDate;
-              const dayAssignments = assignmentsByDate.get(date) ?? [];
+              const dayEntries = assignmentsByDate.get(date) ?? [];
+              const background = !inMonth
+                ? weekend
+                  ? 'bg-amber-50/40 dark:bg-amber-400/[0.03]'
+                  : 'bg-slate-50/80 dark:bg-slate-950/40'
+                : weekend
+                  ? 'bg-amber-50/70 dark:bg-amber-400/[0.06]'
+                  : 'bg-white dark:bg-slate-900';
               return (
                 <div
                   key={date}
                   onClick={() => setPickedDate(date)}
-                  className={`flex min-h-[3.6rem] cursor-pointer flex-col items-stretch gap-1 p-1 text-center transition ${
-                    weekend
-                      ? 'bg-amber-50/70 dark:bg-amber-400/[0.06]'
-                      : 'bg-white dark:bg-slate-900'
-                  } ${
+                  title={inMonth ? undefined : formatHebrewDate(date)}
+                  className={`flex min-h-[3.6rem] cursor-pointer flex-col items-stretch gap-1 p-1 text-center transition ${background} ${
                     selected
                       ? 'ring-2 ring-inset ring-indigo-500 dark:ring-indigo-400'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
@@ -448,23 +469,25 @@ export default function ScheduleTab({
                       setPickedDate(date);
                     }}
                     aria-pressed={selected}
-                    aria-label={`${formatHebrewDate(date)} · ${dayAssignments.length} תורנויות`}
+                    aria-label={`${formatHebrewDate(date)} · ${dayEntries.length} תורנויות`}
                     className="mx-auto rounded-full"
                   >
                     <span
                       className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ${
                         isToday
                           ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                          : weekend
-                            ? 'text-amber-700 dark:text-amber-300'
-                            : 'text-slate-600 dark:text-slate-300'
+                          : !inMonth
+                            ? 'text-slate-400 dark:text-slate-500'
+                            : weekend
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {Number(date.slice(-2))}
                     </span>
                   </button>
                   <div className="mt-0.5 flex flex-col items-stretch gap-1">
-                    {dayAssignments.map((assignment) => {
+                    {dayEntries.map(({ assignment, month: scheduleMonth }) => {
                       const duty = dutyById.get(assignment.dutyTypeId);
                       if (!duty) return null;
                       const soldier = assignment.soldierId
@@ -472,11 +495,11 @@ export default function ScheduleTab({
                         : undefined;
                       return (
                         <CalendarEntry
-                          key={`${assignment.id}-${date}-grid`}
+                          key={`${scheduleMonth}-${assignment.id}-${date}-grid`}
                           assignment={assignment}
                           duty={duty}
                           soldier={soldier}
-                          onOpen={() => setCardId(assignment.id)}
+                          onOpen={() => setCardRef({ id: assignment.id, month: scheduleMonth })}
                           showAdminMark={canEdit}
                           compact
                         />
@@ -494,18 +517,18 @@ export default function ScheduleTab({
                 {activeDate ? formatHebrewDate(activeDate) : ''}
               </span>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {activeAssignments.length === 0
+                {activeEntries.length === 0
                   ? 'אין תורנויות'
-                  : `${activeAssignments.length} תורנויות`}
+                  : `${activeEntries.length} תורנויות`}
               </span>
             </div>
-            {activeAssignments.length === 0 ? (
+            {activeEntries.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-400 dark:border-slate-700 dark:text-slate-500">
                 אין תורנויות ביום זה
               </p>
             ) : (
               <div className="space-y-1.5">
-                {activeAssignments.map((assignment) => {
+                {activeEntries.map(({ assignment, month: scheduleMonth }) => {
                   const duty = dutyById.get(assignment.dutyTypeId);
                   if (!duty) return null;
                   const soldier = assignment.soldierId
@@ -513,11 +536,11 @@ export default function ScheduleTab({
                     : undefined;
                   return (
                     <CalendarEntry
-                      key={`${assignment.id}-${activeDate}-mobile`}
+                      key={`${scheduleMonth}-${assignment.id}-${activeDate}-mobile`}
                       assignment={assignment}
                       duty={duty}
                       soldier={soldier}
-                      onOpen={() => setCardId(assignment.id)}
+                      onOpen={() => setCardRef({ id: assignment.id, month: scheduleMonth })}
                       showAdminMark={canEdit}
                     />
                   );
@@ -544,37 +567,35 @@ export default function ScheduleTab({
           </div>
 
           <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-800">
-            {cells.map((date, index) => {
-              if (!date) {
-                return (
-                  <div
-                    key={`blank-${index}`}
-                    className="min-h-[9rem] bg-slate-50/70 dark:bg-slate-950/40"
-                  />
-                );
-              }
-
+            {cells.map((date) => {
+              const inMonth = date.startsWith(month);
               const weekend = weekdayOf(date) === 5 || weekdayOf(date) === 6;
               const isToday = date === today;
-              const dayAssignments = assignmentsByDate.get(date) ?? [];
+              const dayEntries = assignmentsByDate.get(date) ?? [];
+              const background = !inMonth
+                ? weekend
+                  ? 'bg-amber-50/40 dark:bg-amber-400/[0.03]'
+                  : 'bg-slate-50/80 dark:bg-slate-950/40'
+                : weekend
+                  ? 'bg-amber-50/60 dark:bg-amber-400/[0.05]'
+                  : 'bg-white dark:bg-slate-900';
 
               return (
                 <div
                   key={date}
-                  className={`min-h-[9rem] p-1.5 ${
-                    weekend
-                      ? 'bg-amber-50/60 dark:bg-amber-400/[0.05]'
-                      : 'bg-white dark:bg-slate-900'
-                  }`}
+                  title={inMonth ? undefined : formatHebrewDate(date)}
+                  className={`min-h-[9rem] p-1.5 ${background}`}
                 >
                   <div className="mb-1 flex items-center gap-1">
                     <span
                       className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[13px] font-bold ${
                         isToday
                           ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                          : weekend
-                            ? 'text-amber-700 dark:text-amber-300'
-                            : 'text-slate-700 dark:text-slate-200'
+                          : !inMonth
+                            ? 'text-slate-400 dark:text-slate-500'
+                            : weekend
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-700 dark:text-slate-200'
                       }`}
                     >
                       {Number(date.slice(-2))}
@@ -582,7 +603,7 @@ export default function ScheduleTab({
                   </div>
 
                   <div className="space-y-1">
-                    {dayAssignments.map((assignment) => {
+                    {dayEntries.map(({ assignment, month: scheduleMonth }) => {
                       const duty = dutyById.get(assignment.dutyTypeId);
                       if (!duty) return null;
                       const soldier = assignment.soldierId
@@ -590,11 +611,11 @@ export default function ScheduleTab({
                         : undefined;
                       return (
                         <CalendarEntry
-                          key={`${assignment.id}-${date}`}
+                          key={`${scheduleMonth}-${assignment.id}-${date}`}
                           assignment={assignment}
                           duty={duty}
                           soldier={soldier}
-                          onOpen={() => setCardId(assignment.id)}
+                          onOpen={() => setCardRef({ id: assignment.id, month: scheduleMonth })}
                           showAdminMark={canEdit}
                         />
                       );
@@ -623,18 +644,24 @@ export default function ScheduleTab({
         </div>
       </div>
 
-      {cardAssignment && schedule && (
+      {cardAssignment && cardSchedule && cardRef && (
         <DutyCardModal
           data={data}
           assignment={cardAssignment}
-          schedule={schedule}
-          monthPoints={monthPoints}
+          schedule={cardSchedule}
+          monthPoints={cardMonthPoints}
           canEdit={canEdit}
-          onAssign={assignSoldier}
-          onUpdate={updateAssignment}
+          onAssign={(assignmentId, soldierId) =>
+            assignSoldier(cardRef.month, assignmentId, soldierId)
+          }
+          onUpdate={(assignmentId, patch) =>
+            updateAssignment(cardRef.month, assignmentId, patch)
+          }
           onUpdateDuty={updateDutyType}
-          onSetCallUp={setCallUp}
-          onClose={() => setCardId(null)}
+          onSetCallUp={(assignmentId, marked) =>
+            setCallUp(cardRef.month, assignmentId, marked)
+          }
+          onClose={() => setCardRef(null)}
         />
       )}
 
