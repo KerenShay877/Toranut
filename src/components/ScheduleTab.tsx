@@ -267,6 +267,29 @@ export default function ScheduleTab({
     notify('כרטיס התורנות עודכן');
   };
 
+  const setCallUp = (assignmentId: string, marked: boolean) => {
+    if (!canEdit || !schedule) return;
+    onChange((prev) => {
+      const current = prev.schedules[month];
+      if (!current) return prev;
+      return {
+        ...prev,
+        schedules: {
+          ...prev.schedules,
+          [month]: {
+            ...current,
+            assignments: current.assignments.map((assignment) =>
+              assignment.id === assignmentId
+                ? { ...assignment, wasCallUp: marked ? true : undefined }
+                : assignment,
+            ),
+          },
+        },
+      };
+    });
+    notify(marked ? 'התורנות סומנה כהקפצה' : 'סימון ההקפצה הוסר');
+  };
+
   const updateDutyType = (dutyTypeId: string, patch: Partial<DutyType>) => {
     onChange((prev) => ({
       ...prev,
@@ -454,6 +477,7 @@ export default function ScheduleTab({
                           duty={duty}
                           soldier={soldier}
                           onOpen={() => setCardId(assignment.id)}
+                          showAdminMark={canEdit}
                           compact
                         />
                       );
@@ -494,6 +518,7 @@ export default function ScheduleTab({
                       duty={duty}
                       soldier={soldier}
                       onOpen={() => setCardId(assignment.id)}
+                      showAdminMark={canEdit}
                     />
                   );
                 })}
@@ -570,6 +595,7 @@ export default function ScheduleTab({
                           duty={duty}
                           soldier={soldier}
                           onOpen={() => setCardId(assignment.id)}
+                          showAdminMark={canEdit}
                         />
                       );
                     })}
@@ -607,6 +633,7 @@ export default function ScheduleTab({
           onAssign={assignSoldier}
           onUpdate={updateAssignment}
           onUpdateDuty={updateDutyType}
+          onSetCallUp={setCallUp}
           onClose={() => setCardId(null)}
         />
       )}
@@ -868,18 +895,22 @@ function CalendarEntry({
   soldier,
   onOpen,
   compact = false,
+  showAdminMark,
 }: {
   assignment: Assignment;
   duty: DutyType;
   soldier: Soldier | undefined;
   onOpen: () => void;
   compact?: boolean;
+  /** Admin-only call-up marker; never shown to soldiers or guests. */
+  showAdminMark: boolean;
 }) {
   const colors = getDutyColorStyle(duty.color);
   const end = assignmentEnd(assignment);
   const length = assignmentLength(assignment);
   const grace = Boolean(soldier && isGraceForStart(soldier, assignment.date));
   const hours = assignmentHours(assignment, duty);
+  const callUpMark = showAdminMark && assignment.wasCallUp === true;
   const soldierLabel = soldier
     ? `${soldier.fullName}${grace ? ' 🌱' : ''}`
     : 'אין חייל משובץ';
@@ -904,6 +935,7 @@ function CalendarEntry({
     return shell(
       <>
         <span className="line-clamp-2 text-[10px] font-bold leading-[12px]">
+          {callUpMark ? '🚨 ' : ''}
           {duty.nameHe}
         </span>
         <span
@@ -919,14 +951,17 @@ function CalendarEntry({
       }`,
       `${duty.nameHe} · ${formatDateRange(assignment.date, end)} · ${hours} · ${
         soldier?.fullName ?? 'אין חייל משובץ'
-      }${grace ? ' · חייל חדש' : ''}`,
+      }${grace ? ' · חייל חדש' : ''}${callUpMark ? ' · בהקפצה' : ''}`,
     );
   }
 
   return shell(
     <>
       <span className="flex items-center justify-between gap-1">
-        <span className="truncate text-sm font-bold leading-5">{duty.nameHe}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          {callUpMark && <span title="בהקפצה">🚨</span>}
+          <span className="truncate text-sm font-bold leading-5">{duty.nameHe}</span>
+        </span>
         {length > 1 && (
           <span className="shrink-0 rounded bg-white/60 px-1 text-[10px] font-semibold leading-4 dark:bg-black/25">
             {length} ימים
@@ -952,7 +987,7 @@ function CalendarEntry({
     }`,
     `${duty.nameHe} · ${formatDateRange(assignment.date, end)} · ${hours} · ${
       soldier?.fullName ?? 'אין חייל משובץ'
-    }${grace ? ' · חייל חדש' : ''}`,
+    }${grace ? ' · חייל חדש' : ''}${callUpMark ? ' · בהקפצה' : ''}`,
   );
 }
 
@@ -975,6 +1010,7 @@ function DutyCardModal({
   onAssign,
   onUpdate,
   onUpdateDuty,
+  onSetCallUp,
   onClose,
 }: {
   data: AppData;
@@ -985,6 +1021,7 @@ function DutyCardModal({
   onAssign: (assignmentId: string, soldierId: string | null) => void;
   onUpdate: (assignmentId: string, patch: Partial<Assignment>) => void;
   onUpdateDuty: (dutyTypeId: string, patch: Partial<DutyType>) => void;
+  onSetCallUp: (assignmentId: string, marked: boolean) => void;
   onClose: () => void;
 }) {
   const [picking, setPicking] = useState(false);
@@ -1432,6 +1469,31 @@ function DutyCardModal({
               </dd>
             </div>
           </dl>
+
+          {canEdit && (
+            <label
+              className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition ${
+                assignment.wasCallUp
+                  ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              <span>
+                <span className="block text-sm font-semibold">
+                  🚨 התורנות הייתה בהקפצה
+                </span>
+                <span className="block text-xs opacity-75">
+                  סימון פנימי שמוצג למנהל בלבד ואינו משפיע על השיבוץ או על הניקוד.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-amber-600"
+                checked={assignment.wasCallUp === true}
+                onChange={(event) => onSetCallUp(assignment.id, event.target.checked)}
+              />
+            </label>
+          )}
 
           <div>
             <h4 className="mb-1 text-sm font-bold text-slate-800 dark:text-slate-100">

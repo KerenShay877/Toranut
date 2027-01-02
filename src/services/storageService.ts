@@ -475,6 +475,7 @@ function normalizeAssignment(input: Partial<Assignment>, month: string): Assignm
     soldierId: typeof input.soldierId === 'string' ? input.soldierId : null,
     isManualOverride: input.isManualOverride === true,
     note: typeof input.note === 'string' ? input.note : undefined,
+    wasCallUp: input.wasCallUp === true ? true : undefined,
   };
 }
 
@@ -776,6 +777,31 @@ export function stripForSharedState(data: AppData): AppData {
       currentSoldierId: null,
     },
   };
+}
+
+/** Removes admin-only board marks before data reaches a soldier or guest UI. */
+export function stripAdminScheduleMarks(data: AppData): AppData {
+  const hasMark = Object.values(data.schedules).some((schedule) =>
+    schedule.assignments.some((assignment) => assignment.wasCallUp === true),
+  );
+  if (!hasMark) return data;
+
+  const schedules = Object.fromEntries(
+    Object.entries(data.schedules).map(([month, schedule]) => [
+      month,
+      {
+        ...schedule,
+        assignments: schedule.assignments.map((assignment) => {
+          if (assignment.wasCallUp !== true) return assignment;
+          const copy = { ...assignment };
+          delete copy.wasCallUp;
+          return copy;
+        }),
+      },
+    ]),
+  ) as AppData['schedules'];
+
+  return { ...data, schedules };
 }
 
 /** One `soldier_submissions` row, already typed and validated. */

@@ -14,6 +14,7 @@ import {
   loadData,
   loadLocalCacheForMigration,
   saveData,
+  stripAdminScheduleMarks,
 } from './services/storageService';
 import {
   accountForSoldier,
@@ -138,7 +139,7 @@ function applySession(data: AppData, session: RemoteSession): AppData {
         data.soldiers.find((soldier) => soldier.personalNumber === session.personalNumber)?.id ??
         null)
       : null;
-  return {
+  const withRole: AppData = {
     ...data,
     settings: {
       ...data.settings,
@@ -149,6 +150,7 @@ function applySession(data: AppData, session: RemoteSession): AppData {
       adminPassword: '',
     },
   };
+  return session.role === 'admin' ? withRole : stripAdminScheduleMarks(withRole);
 }
 
 export default function App() {

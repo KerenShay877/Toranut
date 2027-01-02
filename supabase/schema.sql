@@ -294,7 +294,29 @@ as $$
         'constraints', '[]'::jsonb,
         'requirements', '[]'::jsonb,
         'rangeEvents', '[]'::jsonb,
-        'schedules', coalesce(data->'schedules', '{}'::jsonb),
+        -- Admin-only board marks (wasCallUp) never reach anonymous guests.
+        'schedules', coalesce(
+          (
+            select jsonb_object_agg(
+              schedule.month_key,
+              jsonb_set(
+                schedule.value,
+                '{assignments}',
+                coalesce(
+                  (
+                    select jsonb_agg(assignment.value - 'wasCallUp')
+                    from jsonb_array_elements(
+                      coalesce(schedule.value->'assignments', '[]'::jsonb)
+                    ) as assignment(value)
+                  ),
+                  '[]'::jsonb
+                )
+              )
+            )
+            from jsonb_each(coalesce(data->'schedules', '{}'::jsonb)) as schedule(month_key, value)
+          ),
+          '{}'::jsonb
+        ),
         'settings', '{}'::jsonb
       )
       from public.app_state

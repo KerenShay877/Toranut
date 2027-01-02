@@ -151,6 +151,8 @@ export interface Assignment {
   isManualOverride: boolean;
   /** Set when a slot is intentionally left unassigned or uses a new soldier. */
   note?: string;
+  /** Admin-only mark: this duty took place during a call-up (הקפצה). */
+  wasCallUp?: boolean;
 }
 
 export interface MonthSchedule {

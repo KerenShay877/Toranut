@@ -12,6 +12,7 @@ import {
   mergeSubmissions,
   normalizeData,
   normalizeSubmission,
+  stripAdminScheduleMarks,
   stripForSharedState,
 } from './storageService';
 import type { ConstraintSeedViewer } from './storageService';
@@ -173,7 +174,7 @@ export async function saveRemoteDocument(data: AppData): Promise<void> {
 export async function loadGuestData(): Promise<AppData> {
   const { data, error } = await client().rpc('guest_state');
   if (error) throw new Error(describeError(error));
-  return normalizeData(data ?? {});
+  return stripAdminScheduleMarks(normalizeData(data ?? {}));
 }
 
 /** Writes the signed-in soldier's own row. RLS makes any other row impossible. */
