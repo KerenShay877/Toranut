@@ -1,7 +1,8 @@
 import { HEBREW_MONTHS, pad2, toMonthKey } from '../lib/dates';
 
-/** Months currently offered by the calendar: January–June 2027. */
+/** Months offered by the calendar: December 2026 and January–June 2027. */
 export const CALENDAR_MONTHS = [
+  '2026-12',
   '2027-01',
   '2027-02',
   '2027-03',
