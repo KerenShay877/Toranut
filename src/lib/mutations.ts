@@ -1,4 +1,6 @@
-import type { AppData, DutyRequirement, Soldier } from '../types';
+import type { AppData, Assignment, DutyRequirement, MonthSchedule, Soldier } from '../types';
+import { buildSlotsForRequirement } from './slots';
+import { newId } from './utils';
 
 export function upsertSoldier(data: AppData, soldier: Soldier): AppData {
   const exists = data.soldiers.some((item) => item.id === soldier.id);
@@ -56,6 +58,50 @@ export function updateRequirement(
     requirements: data.requirements.map((requirement) =>
       requirement.id === requirementId ? { ...requirement, ...patch } : requirement,
     ),
+  };
+}
+
+/**
+ * Adds a requirement and immediately creates its unassigned board cards, so the
+ * admin can pick a soldier for each slot from the schedule board without
+ * regenerating the whole month.
+ */
+export function addRequirementWithAssignments(
+  data: AppData,
+  requirement: DutyRequirement,
+): AppData {
+  const existing = data.schedules[requirement.month];
+  if (existing?.committed) return data;
+
+  const assignments: Assignment[] = buildSlotsForRequirement(requirement).map((slot) => ({
+    id: newId('assignment'),
+    month: requirement.month,
+    requirementId: requirement.id,
+    date: slot.start,
+    endDate: slot.end !== slot.start ? slot.end : undefined,
+    startTime: slot.startTime,
+    endTime: slot.endTime,
+    dutyTypeId: slot.dutyTypeId,
+    soldierId: null,
+    isManualOverride: false,
+  }));
+
+  const schedule: MonthSchedule = existing
+    ? { ...existing, assignments: [...existing.assignments, ...assignments] }
+    : {
+        month: requirement.month,
+        assignments,
+        generatedAt: null,
+        placementApproved: false,
+        committed: false,
+        committedAt: null,
+        committedPoints: {},
+      };
+
+  return {
+    ...data,
+    requirements: [...data.requirements, requirement],
+    schedules: { ...data.schedules, [requirement.month]: schedule },
   };
 }
 

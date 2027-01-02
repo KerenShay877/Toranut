@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
-import type { AppData, Assignment, DutyType, MonthSchedule, Soldier } from '../types';
+import type {
+  AppData,
+  Assignment,
+  DutyRequirement,
+  DutyType,
+  MonthSchedule,
+  RequirementMode,
+  Soldier,
+} from '../types';
 import { DUTY_COLORS } from '../constants';
 import {
   eachDate,
@@ -7,18 +15,22 @@ import {
   formatHebrewDate,
   formatHebrewMonth,
   getMonthDates,
+  lastDayOfMonth,
   todayKey,
   weekdayOf,
 } from '../lib/dates';
+import { addRequirementWithAssignments } from '../lib/mutations';
 import { getReplacementCandidates } from '../lib/recommendations';
 import { GRACE_ASSIGNMENT_NOTE, generateAssignments } from '../lib/scheduler';
 import {
   assignmentEnd,
   assignmentLength,
   buildDutySlots,
+  buildSlotsForRequirement,
   isGraceForStart,
 } from '../lib/slots';
 import { getMonthPoints } from '../lib/points';
+import { newId } from '../lib/utils';
 import { Badge, Button, Modal, inputClass } from './ui';
 
 const WEEKDAY_LABELS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -45,6 +57,7 @@ export default function ScheduleTab({
   const [cardId, setCardId] = useState<string | null>(null);
   /** Phone board: the day whose duties are listed under the month grid. */
   const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const [addingRequirement, setAddingRequirement] = useState(false);
 
   const schedule = data.schedules[month] as MonthSchedule | undefined;
   const dates = useMemo(() => getMonthDates(month), [month]);
@@ -263,6 +276,30 @@ export default function ScheduleTab({
     }));
   };
 
+  const openAddRequirement = () => {
+    if (schedule?.committed) {
+      notify('החודש כבר אושר — יש לבטל את אישור הניקוד לפני הוספת דרישה');
+      return;
+    }
+    if (!data.dutyTypes.some((duty) => duty.isActive)) {
+      notify('אין סוגי תורנות פעילים — הוסף קודם תורנות בהגדרות');
+      return;
+    }
+    setAddingRequirement(true);
+  };
+
+  const saveNewRequirement = (requirement: DutyRequirement) => {
+    const count = buildSlotsForRequirement(requirement).length;
+    onChange((prev) => addRequirementWithAssignments(prev, requirement));
+    setAddingRequirement(false);
+    setPickedDate(requirement.startDate);
+    notify(
+      count === 1
+        ? 'נוספה דרישת תורנות — הכרטיס ממתין לבחירת חייל'
+        : `נוספה דרישת תורנות — ${count} כרטיסים ממתינים לבחירת חיילים`,
+    );
+  };
+
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/70 sm:p-5">
@@ -294,6 +331,17 @@ export default function ScheduleTab({
                 className="px-4 py-2 text-[15px] font-semibold"
               >
                 שבץ אוטומטית
+              </Button>
+              <Button
+                onClick={openAddRequirement}
+                disabled={schedule?.committed}
+                title={
+                  schedule?.committed
+                    ? 'החודש אושר — לא ניתן להוסיף דרישות'
+                    : 'הוספת דרישת תורנות ישירות ללוח השיבוצים'
+                }
+              >
+                ＋ הוספת דרישת תורנות
               </Button>
               <Button onClick={onOpenSettings}>דרישות החודש</Button>
             </div>
@@ -556,7 +604,249 @@ export default function ScheduleTab({
           onClose={() => setCardId(null)}
         />
       )}
+
+      {addingRequirement && (
+        <AddRequirementModal
+          data={data}
+          month={month}
+          defaultDate={activeDate}
+          onSave={saveNewRequirement}
+          onClose={() => setAddingRequirement(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function AddRequirementModal({
+  data,
+  month,
+  defaultDate,
+  onSave,
+  onClose,
+}: {
+  data: AppData;
+  month: string;
+  defaultDate: string;
+  onSave: (requirement: DutyRequirement) => void;
+  onClose: () => void;
+}) {
+  const activeDuties = data.dutyTypes.filter((duty) => duty.isActive);
+  const firstDuty = activeDuties[0];
+  const firstDate = `${month}-01`;
+  const lastDate = lastDayOfMonth(month);
+  const initialDate = defaultDate.startsWith(month) ? defaultDate : firstDate;
+
+  const [dutyTypeId, setDutyTypeId] = useState(firstDuty?.id ?? '');
+  const [mode, setMode] = useState<RequirementMode>('daily');
+  const [startDate, setStartDate] = useState(initialDate);
+  const [endDate, setEndDate] = useState(initialDate);
+  const [startTime, setStartTime] = useState(firstDuty?.defaultStartTime ?? '08:00');
+  const [endTime, setEndTime] = useState(firstDuty?.defaultEndTime ?? '17:00');
+  const [quota, setQuota] = useState('1');
+  const [error, setError] = useState<string | null>(null);
+
+  const parsedQuota = (() => {
+    const value = Number(quota);
+    return Number.isFinite(value) ? Math.max(1, Math.min(20, Math.floor(value))) : 1;
+  })();
+
+  const validRange = Boolean(startDate && endDate && endDate >= startDate);
+  const previewCount = !validRange
+    ? 0
+    : mode === 'block'
+      ? parsedQuota
+      : eachDate(startDate, endDate).length * parsedQuota;
+
+  const submit = () => {
+    if (!dutyTypeId) {
+      setError('יש לבחור סוג תורנות');
+      return;
+    }
+    if (!startDate || !endDate) {
+      setError('יש לבחור תאריך התחלה ותאריך סיום');
+      return;
+    }
+    if (!startDate.startsWith(month) || !endDate.startsWith(month)) {
+      setError('התאריכים חייבים להיות בחודש הנבחר');
+      return;
+    }
+    if (endDate < startDate) {
+      setError('תאריך הסיום חייב להיות אחרי תאריך ההתחלה');
+      return;
+    }
+    if (!startTime || !endTime) {
+      setError('יש להזין שעת התחלה ושעת סיום');
+      return;
+    }
+    onSave({
+      id: newId('requirement'),
+      month,
+      dutyTypeId,
+      mode,
+      startDate,
+      endDate,
+      startTime,
+      endTime,
+      quota: parsedQuota,
+    });
+  };
+
+  if (!firstDuty) {
+    return (
+      <Modal title="הוספת דרישת תורנות" onClose={onClose} footer={<Button onClick={onClose}>סגירה</Button>}>
+        <p className="py-6 text-center text-sm text-slate-400 dark:text-slate-500">
+          אין סוגי תורנות פעילים במערכת.
+        </p>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      title="הוספת דרישת תורנות"
+      subtitle={formatHebrewMonth(month)}
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Button onClick={onClose}>ביטול</Button>
+          <Button variant="primary" onClick={submit}>
+            הוספה ללוח
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {error && (
+          <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 dark:border-rose-400/40 dark:bg-rose-500/10 dark:text-rose-200">
+            {error}
+          </p>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              סוג התורנות
+            </span>
+            <select
+              className={inputClass}
+              value={dutyTypeId}
+              onChange={(event) => {
+                const nextId = event.target.value;
+                const nextDuty = activeDuties.find((duty) => duty.id === nextId);
+                setDutyTypeId(nextId);
+                if (nextDuty) {
+                  setStartTime(nextDuty.defaultStartTime);
+                  setEndTime(nextDuty.defaultEndTime);
+                }
+              }}
+            >
+              {activeDuties.map((duty) => (
+                <option key={duty.id} value={duty.id}>
+                  {duty.nameHe}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              סוג המשבצת
+            </span>
+            <select
+              className={inputClass}
+              value={mode}
+              onChange={(event) => setMode(event.target.value as RequirementMode)}
+            >
+              <option value="daily">כל יום — כרטיס לכל תאריך</option>
+              <option value="block">בלוק אחד — כרטיס לכל הטווח</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              תאריך התחלה
+            </span>
+            <input
+              type="date"
+              className={inputClass}
+              value={startDate}
+              min={firstDate}
+              max={lastDate}
+              onChange={(event) => {
+                const next = event.target.value;
+                setStartDate(next);
+                if (!endDate || endDate < next) setEndDate(next);
+              }}
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              תאריך סיום
+            </span>
+            <input
+              type="date"
+              className={inputClass}
+              value={endDate}
+              min={startDate || firstDate}
+              max={lastDate}
+              onChange={(event) => setEndDate(event.target.value)}
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                משעה
+              </span>
+              <input
+                type="time"
+                className={inputClass}
+                value={startTime}
+                onChange={(event) => setStartTime(event.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                עד שעה
+              </span>
+              <input
+                type="time"
+                className={inputClass}
+                value={endTime}
+                onChange={(event) => setEndTime(event.target.value)}
+              />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              חיילים נדרשים
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              className={inputClass}
+              value={quota}
+              onChange={(event) => setQuota(event.target.value)}
+            />
+          </label>
+        </div>
+
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-300">
+          {mode === 'block'
+            ? 'בלוק אחד — חייל אחד לכל הטווח (למשל ליווי קבלנים או הגנ״ש).'
+            : 'כל יום — כרטיס נפרד לכל תאריך בטווח.'}{' '}
+          {previewCount > 0 &&
+            (previewCount === 1
+              ? 'ייווצר כרטיס אחד ללא חייל משובץ, שאפשר לשבץ ידנית מהלוח.'
+              : `ייווצרו ${previewCount} כרטיסים ללא חייל משובץ, שאפשר לשבץ ידנית מהלוח.`)}
+        </p>
+      </div>
+    </Modal>
   );
 }
 

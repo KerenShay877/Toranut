@@ -32,7 +32,7 @@ export default function ScheduleSettingsTab({
     if (
       missingCount > 0 &&
       !window.confirm(
-        `קיימות ${missingCount} משבצות שלא אוישו והן אינן מוצגות בלוח. לאשר את השיבוץ בכל זאת?`,
+        `קיימות ${missingCount} משבצות ללא חייל משובץ. לאשר את השיבוץ בכל זאת?`,
       )
     ) {
       return;

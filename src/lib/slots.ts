@@ -1,4 +1,4 @@
-import type { AppData, Assignment, Soldier } from '../types';
+import type { AppData, Assignment, DutyRequirement, Soldier } from '../types';
 import { daysBetween, eachDate, todayKey } from './dates';
 
 export interface DutySlot {
@@ -22,6 +22,35 @@ export interface DutySlot {
  * Only requirements listed for the given month are used; this list is the one
  * and only source of what has to be staffed.
  */
+export function buildSlotsForRequirement(requirement: DutyRequirement): DutySlot[] {
+  const quota = Math.max(0, Math.floor(requirement.quota));
+  if (quota === 0) return [];
+
+  const slots: DutySlot[] = [];
+  const dates =
+    requirement.mode === 'block'
+      ? [{ start: requirement.startDate, end: requirement.endDate }]
+      : eachDate(requirement.startDate, requirement.endDate).map((date) => ({
+          start: date,
+          end: date,
+        }));
+
+  for (const { start, end } of dates) {
+    for (let index = 0; index < quota; index += 1) {
+      slots.push({
+        requirementId: requirement.id,
+        dutyTypeId: requirement.dutyTypeId,
+        start,
+        end,
+        startTime: requirement.startTime,
+        endTime: requirement.endTime,
+      });
+    }
+  }
+
+  return slots;
+}
+
 export function buildDutySlots(data: AppData, month: string): DutySlot[] {
   const activeDuties = new Map(
     data.dutyTypes.filter((duty) => duty.isActive).map((duty) => [duty.id, duty]),
@@ -34,29 +63,7 @@ export function buildDutySlots(data: AppData, month: string): DutySlot[] {
   );
 
   for (const requirement of requirements) {
-    const quota = Math.max(0, Math.floor(requirement.quota));
-    if (quota === 0) continue;
-
-    const dates =
-      requirement.mode === 'block'
-        ? [{ start: requirement.startDate, end: requirement.endDate }]
-        : eachDate(requirement.startDate, requirement.endDate).map((date) => ({
-            start: date,
-            end: date,
-          }));
-
-    for (const { start, end } of dates) {
-      for (let index = 0; index < quota; index += 1) {
-        slots.push({
-          requirementId: requirement.id,
-          dutyTypeId: requirement.dutyTypeId,
-          start,
-          end,
-          startTime: requirement.startTime,
-          endTime: requirement.endTime,
-        });
-      }
-    }
+    slots.push(...buildSlotsForRequirement(requirement));
   }
 
   return slots.sort(
